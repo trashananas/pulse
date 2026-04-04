@@ -66,12 +66,11 @@ export const PostCard = ({ post }: PostCardProps) => {
     if (isBookmarked) {
       deleteDocumentNonBlocking(userBookmarkRef);
     } else {
-      // Сохраняем пост целиком в закладки для быстрого отображения без N+1 запросов
       setDocumentNonBlocking(userBookmarkRef, {
         userId: user.uid,
         postId: postId,
         createdAt: serverTimestamp(),
-        postData: post // Денормализация для MVP
+        postData: post
       }, { merge: true });
     }
   };
@@ -85,7 +84,7 @@ export const PostCard = ({ post }: PostCardProps) => {
       <div className="flex gap-4">
         <Link href={`/profile/${post.authorId}`} onClick={(e) => e.stopPropagation()}>
           <Avatar className="w-12 h-12 border border-border/50 hover:opacity-80 transition-opacity">
-            <AvatarImage src={post.authorAvatar} />
+            <AvatarImage src={post.authorAvatar} alt={post.authorName} />
             <AvatarFallback>{post.authorName?.[0] || 'У'}</AvatarFallback>
           </Avatar>
         </Link>
@@ -104,13 +103,11 @@ export const PostCard = ({ post }: PostCardProps) => {
           <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{post.text}</p>
           
           {post.imageUrl && (
-            <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video">
-              <Image 
+            <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video w-full">
+              <img 
                 src={post.imageUrl} 
                 alt="Post content" 
-                fill 
-                className="object-cover transition-transform duration-500 group-hover/card:scale-[1.01]" 
-                unoptimized 
+                className="w-full h-full object-cover transition-transform duration-500 group-hover/card:scale-[1.01]" 
               />
             </div>
           )}

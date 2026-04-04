@@ -8,7 +8,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Image as ImageIcon, Smile, X } from 'lucide-react';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp } from 'firebase/firestore';
-import Image from 'next/image';
 
 export const CreatePost = () => {
   const { user } = useUser();
@@ -63,7 +62,7 @@ export const CreatePost = () => {
     <div className="px-4 py-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
       <div className="flex gap-4">
         <Avatar className="w-12 h-12 border border-border/50">
-          <AvatarImage src={user?.photoURL || ''} />
+          <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || 'User'} />
           <AvatarFallback>{user?.email?.[0].toUpperCase() || 'У'}</AvatarFallback>
         </Avatar>
         <div className="flex-1 space-y-4">
@@ -76,8 +75,8 @@ export const CreatePost = () => {
           />
           
           {selectedImage && (
-            <div className="relative rounded-2xl overflow-hidden border border-border/50 aspect-video max-h-80 w-full group">
-              <Image src={selectedImage} alt="Preview" fill className="object-cover" />
+            <div className="relative rounded-2xl overflow-hidden border border-border/50 aspect-video max-h-80 w-full group bg-muted">
+              <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
               <button 
                 onClick={() => setSelectedImage(null)}
                 className="absolute top-3 right-3 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-all"

@@ -3,27 +3,39 @@
   "placeholderImages": [
     {
       "id": "avatar-1",
-      "description": "User profile avatar 1",
-      "imageUrl": "https://picsum.photos/seed/avatar1/150/150",
-      "imageHint": "portrait person"
+      "description": "Технологичный аватар",
+      "imageUrl": "https://picsum.photos/seed/tech1/150/150",
+      "imageHint": "tech portrait"
     },
     {
       "id": "avatar-2",
-      "description": "User profile avatar 2",
-      "imageUrl": "https://picsum.photos/seed/avatar2/150/150",
-      "imageHint": "portrait person"
+      "description": "Природный аватар",
+      "imageUrl": "https://picsum.photos/seed/nature1/150/150",
+      "imageHint": "nature person"
+    },
+    {
+      "id": "avatar-3",
+      "description": "Кодинг аватар",
+      "imageUrl": "https://picsum.photos/seed/code1/150/150",
+      "imageHint": "coding person"
     },
     {
       "id": "post-1",
-      "description": "Landscape for a post",
-      "imageUrl": "https://picsum.photos/seed/post1/800/600",
-      "imageHint": "minimalist landscape"
+      "description": "ИИ концепт",
+      "imageUrl": "https://picsum.photos/seed/ai_post/800/600",
+      "imageHint": "artificial intelligence"
     },
     {
       "id": "post-2",
-      "description": "Abstract architecture for a post",
-      "imageUrl": "https://picsum.photos/seed/post2/800/600",
-      "imageHint": "abstract architecture"
+      "description": "Минимализм",
+      "imageUrl": "https://picsum.photos/seed/minimal/800/600",
+      "imageHint": "minimalist design"
+    },
+    {
+      "id": "post-3",
+      "description": "Горы",
+      "imageUrl": "https://picsum.photos/seed/mountains/800/600",
+      "imageHint": "mountains landscape"
     }
   ]
 }
