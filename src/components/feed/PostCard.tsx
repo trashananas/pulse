@@ -11,6 +11,7 @@ import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking,
 import { doc, serverTimestamp, increment } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
+import { useRouter } from 'next/navigation';
 
 interface PostCardProps {
   post: any;
@@ -20,6 +21,7 @@ interface PostCardProps {
 export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
+  const router = useRouter();
   
   const postId = post?.id;
 
@@ -120,12 +122,19 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     }
   };
 
+  const navigateToPost = () => {
+    router.push(`/post/${postId}`);
+  };
+
   const timestamp = post.createdAt?.toDate 
     ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true, locale: ru })
     : 'только что';
 
   return (
-    <article className="border-b border-border/50 px-4 py-4 hover:bg-white/[0.02] transition-colors cursor-pointer group/card">
+    <article 
+      onClick={navigateToPost}
+      className="border-b border-border/50 px-4 py-4 hover:bg-white/[0.02] transition-colors cursor-pointer group/card"
+    >
       {post.isRepost && (
         <div className="flex items-center gap-2 mb-2 ml-10 text-xs font-bold text-muted-foreground">
           <Repeat2 size={14} className="text-green-500" />
@@ -146,7 +155,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
               <span className="text-[14px] text-muted-foreground leading-none">{post.authorHandle || '@user'}</span>
               <span className="text-[14px] text-muted-foreground leading-none">· {timestamp}</span>
             </div>
-            <button className="p-2 hover:bg-accent/20 rounded-full text-muted-foreground transition-colors">
+            <button className="p-2 hover:bg-accent/20 rounded-full text-muted-foreground transition-colors" onClick={(e) => e.stopPropagation()}>
               <MoreHorizontal size={18} />
             </button>
           </div>
@@ -205,7 +214,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
               >
                 <Bookmark size={19} className={cn(isBookmarked && "fill-current")} />
               </button>
-              <button className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full transition-colors">
+              <button className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-full transition-colors" onClick={(e) => e.stopPropagation()}>
                 <Share size={19} />
               </button>
             </div>
