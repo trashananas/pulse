@@ -15,13 +15,18 @@ export default function Explore() {
   const [searchTerm, setSearchTerm] = useState('');
   const db = useFirestore();
 
-  // Убрал orderBy для стабильности без индексов
   const postsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'posts'), limit(100));
   }, [db]);
 
+  const tagsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'tags'), limit(10));
+  }, [db]);
+
   const { data: posts, isLoading } = useCollection(postsQuery);
+  const { data: tags, isLoading: isTagsLoading } = useCollection(tagsQuery);
 
   const filteredPosts = posts?.filter(post => 
     post.text?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -51,16 +56,22 @@ export default function Explore() {
         <div className="border-b px-4 py-8 bg-accent/5">
           <h2 className="text-2xl font-black mb-4 tracking-tighter italic">Актуальные темы</h2>
           <div className="space-y-4">
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">Технологии</span>
-              <span className="text-lg font-bold">Нейросети 2024</span>
-              <span className="text-sm text-muted-foreground">14.2K постов</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">Культура</span>
-              <span className="text-lg font-bold">Минимализм в дизайне</span>
-              <span className="text-sm text-muted-foreground">8.5K постов</span>
-            </div>
+            {isTagsLoading ? (
+              <div className="animate-pulse space-y-4">
+                <div className="h-4 bg-muted w-1/2 rounded"></div>
+                <div className="h-4 bg-muted w-1/3 rounded"></div>
+              </div>
+            ) : tags && tags.length > 0 ? (
+              tags.map((tag) => (
+                <div key={tag.id} className="flex flex-col">
+                  <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">Тренд</span>
+                  <span className="text-lg font-bold">#{tag.name || tag.id}</span>
+                  <span className="text-sm text-muted-foreground">{tag.usageCount || 0} постов</span>
+                </div>
+              ))
+            ) : (
+              <p className="text-muted-foreground text-sm">Здесь будут отображаться актуальные хэштеги, когда они появятся в базе.</p>
+            )}
           </div>
         </div>
 

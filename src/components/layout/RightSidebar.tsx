@@ -6,21 +6,29 @@ import { Search, TrendingUp, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
+import { collection, query, limit } from 'firebase/firestore';
 
 export const RightSidebar = () => {
-  const trending = [
-    { tag: '#Нейросети', posts: '2.5К' },
-    { tag: '#ДизайнСистемы', posts: '1.2К' },
-    { tag: '#Разработка', posts: '890' },
-    { tag: '#ПульсОбновление', posts: '450' },
-  ];
+  const { user: currentUser } = useUser();
+  const db = useFirestore();
 
-  const suggestedUsers = [
-    { name: 'Анна Иванова', username: '@anna_art', avatar: PlaceHolderImages[1]?.imageUrl },
-    { name: 'Максим Петров', username: '@max_dev', avatar: PlaceHolderImages[0]?.imageUrl },
-  ];
+  // Загрузка реальных тегов из коллекции tags
+  const tagsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'tags'), limit(5));
+  }, [db]);
+  const { data: trendingTags, isLoading: isTagsLoading } = useCollection(tagsQuery);
+
+  // Загрузка реальных пользователей для рекомендаций (исключая текущего)
+  const usersQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'users'), limit(5));
+  }, [db]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection(usersQuery);
+
+  const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid).slice(0, 3) || [];
 
   return (
     <aside className="hidden lg:flex flex-col gap-6 py-4 px-6 h-full sticky top-0 overflow-y-auto border-l border-border/50">
@@ -40,14 +48,24 @@ export const RightSidebar = () => {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {trending.map((t) => (
-            <div key={t.tag} className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-              <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
-              <p className="font-bold text-primary">{t.tag}</p>
-              <p className="text-xs text-muted-foreground">{t.posts} постов</p>
+          {isTagsLoading ? (
+            <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка трендов...</div>
+          ) : trendingTags && trendingTags.length > 0 ? (
+            trendingTags.map((t) => (
+              <div key={t.id} className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
+                <p className="font-bold text-primary">#{t.name || t.id}</p>
+                <p className="text-xs text-muted-foreground">{t.usageCount || 0} постов</p>
+              </div>
+            ))
+          ) : (
+            <div className="px-5 py-8 text-center text-muted-foreground text-sm">
+              Трендов пока нет
             </div>
-          ))}
-          <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Показать больше</Button>
+          )}
+          {trendingTags && trendingTags.length > 0 && (
+            <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Показать больше</Button>
+          )}
         </CardContent>
       </Card>
 
@@ -59,22 +77,34 @@ export const RightSidebar = () => {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {suggestedUsers.map((user) => (
-            <div key={user.username} className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-              <div className="flex gap-3">
-                <Avatar className="w-10 h-10 border border-border/50">
-                  <AvatarImage src={user.avatar} />
-                  <AvatarFallback>{user.name[0]}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="font-bold text-sm leading-tight hover:underline truncate">{user.name}</p>
-                  <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+          {isUsersLoading ? (
+            <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка рекомендаций...</div>
+          ) : suggestedUsers.length > 0 ? (
+            suggestedUsers.map((user) => (
+              <Link key={user.id} href={`/profile/${user.id}`}>
+                <div className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                  <div className="flex gap-3">
+                    <Avatar className="w-10 h-10 border border-border/50">
+                      <AvatarImage src={user.avatarUrl} />
+                      <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm leading-tight hover:underline truncate">{user.displayName}</p>
+                      <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90">Читать</Button>
                 </div>
-              </div>
-              <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90">Читать</Button>
+              </Link>
+            ))
+          ) : (
+            <div className="px-5 py-8 text-center text-muted-foreground text-sm">
+              Нет рекомендаций
             </div>
-          ))}
-          <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Все рекомендации</Button>
+          )}
+          {suggestedUsers.length > 0 && (
+            <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Все рекомендации</Button>
+          )}
         </CardContent>
       </Card>
 
