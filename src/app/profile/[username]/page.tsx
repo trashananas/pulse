@@ -27,7 +27,7 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // 1. Посты и репосты для основной ленты
+  // 1. Посты и репосты
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
@@ -89,7 +89,6 @@ export default function ProfilePage() {
     return 0;
   };
 
-  // Объединяем посты и репосты
   const combinedFeed = [
     ...(userPosts || []).map(p => ({ ...p, isDirectPost: true })),
     ...(reposts?.map(r => ({ 
@@ -104,7 +103,6 @@ export default function ProfilePage() {
     return timeB - timeA;
   });
 
-  // Медиа - посты с картинками
   const mediaFeed = combinedFeed.filter(p => p.imageUrl);
 
   return (
@@ -169,7 +167,7 @@ export default function ProfilePage() {
               {displayUser.website && (
                 <div className="flex items-center gap-1">
                   <LinkIcon size={16} />
-                  <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" className="text-primary hover:underline">{displayUser.website}</a>
+                  <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{displayUser.website}</a>
                 </div>
               )}
               <div className="flex items-center gap-1">

@@ -11,10 +11,14 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
+    // Разрешаем collectionGroup запросы для ответов
+    match /{path=**}/replies/{replyId} {
+      allow read: if true;
+    }
+
     // Профили пользователей
     match /users/{userId} {
       allow read: if true;
-      // Разрешаем владельцу полную запись (создание, обновление, удаление)
       allow write: if isOwner(userId);
       
       // Все подколлекции пользователя (лайки, репосты, закладки, уведомления) 
@@ -83,4 +87,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v5-profile-fix-final
+// Deployment ID: 2024-05-24-v6-collectiongroup-fix
