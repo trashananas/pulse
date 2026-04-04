@@ -2,7 +2,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Базовые функции проверки
+    // Вспомогательные функции
     function signedIn() {
       return request.auth != null;
     }
@@ -11,8 +11,8 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // --- ПРАВИЛА ДЛЯ COLLECTION GROUP ---
-    // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы запросов по всем коллекциям с таким именем
+    // --- ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск) ---
+    // ВАЖНО: Эти правила должны быть здесь для работы вкладок "Ответы" и "Лайки"
     
     match /{path=**}/replies/{replyId} {
       allow read, list: if true;
@@ -30,7 +30,7 @@ service cloud.firestore {
 
     // Профили пользователей
     match /users/{userId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
       allow write: if isOwner(userId);
       
       // Подписки
@@ -44,7 +44,7 @@ service cloud.firestore {
         allow write: if isOwner(userId);
       }
 
-      // Личные подколлекции (Лайки, Репосты, Закладки, Уведомления)
+      // Личные подколлекции
       match /liked_posts/{postId} { 
         allow read, list: if true; 
         allow write: if isOwner(userId); 
@@ -54,7 +54,8 @@ service cloud.firestore {
         allow write: if isOwner(userId); 
       }
       match /bookmarks/{postId} { 
-        allow read, write, list: if isOwner(userId); 
+        allow read, list: if isOwner(userId); 
+        allow write: if isOwner(userId); 
       }
       match /notifications/{notifId} { 
         allow read, list: if isOwner(userId); 
@@ -64,27 +65,30 @@ service cloud.firestore {
 
     // Посты
     match /posts/{postId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
       allow create: if signedIn();
       
-      // Разрешаем обновление только автору, ЛИБО инкремент счетчиков любому вошедшему
+      // Разрешаем обновление контента автору, либо обновление счетчиков любому вошедшему
       allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
       );
       
-      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+      allow delete: if isOwner(resource.data.authorId);
       
-      // Лайки и репосты внутри поста
+      // Лайки и репосты внутри конкретного поста
       match /likes/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       match /reposts/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       
       // Ответы (комментарии)
       match /replies/{replyId} { 
-        allow read, list: if true; 
+        allow read, get, list: if true; 
         allow create: if signedIn();
-        allow update: if signedIn();
-        allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isOwner(resource.data.authorId));
+        allow update: if signedIn() && (
+          isOwner(resource.data.authorId) || 
+          request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'repliesCount'])
+        );
+        allow delete: if signedIn() && (isOwner(resource.data.authorId) || isOwner(get(/databases/$(database)/documents/posts/$(postId)).data.authorId));
         
         match /likes/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       }
@@ -92,19 +96,20 @@ service cloud.firestore {
 
     // Теги
     match /tags/{tagId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
       allow write: if signedIn();
     }
 
     // Сообщения и диалоги
     match /conversations/{conversationId} {
-      allow read, list: if signedIn() && request.auth.uid in resource.data.participantIds;
-      allow write: if signedIn(); // Создание или обновление участниками
+      allow read, get, list: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow write: if signedIn();
       
       match /messages/{messageId} {
-        allow read, write, list: if signedIn() && request.auth.uid in resource.data.participantIds;
+        allow read, get, list: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
+        allow create: if signedIn();
       }
     }
   }
 }
-// Deployment ID: 2024-05-24-v15-list-permission-fix
+// Deployment ID: 2024-05-24-v18-collection-group-fix
