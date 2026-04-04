@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Pulse Security Rules
+     * 
+     * Core Philosophy:
+     * This ruleset enforces a strict user-ownership and participant-based access model designed for a microblogging
+     * environment. Security is achieved through "Authorization Independence," where documents contain the necessary 
+     * metadata (like authorId or participantIds) to make standalone security decisions without costly cross-document lookups.
+     * 
+     * Data Structure:
+     * - Public Content: Posts and Tags are top-level and publicly readable to facilitate a global feed and discovery.
+     * - User Scoped Data: Personal actions (likes, bookmarks, notifications, follows) are nested under /users/{userId} 
+     *   to ensure private data remains private and list operations are inherently secure.
+     * - Collaborative Data: Conversations and Messages use participant arrays to gate access to shared private chats.
+     * 
+     * Key Security Decisions:
+     * - Denormalization for Authorization: Essential IDs (authorId, recipientId, participantIds) are required 
+     *   on document creation to ensure subsequent access checks are performant.
+     * - Immutable Ownership: Relational fields used for security (like authorId) are enforced as immutable during updates.
+     * - Existence Verification: All state-changing operations (update, delete) explicitly verify the document exists.
+     * - Prototyping Flexibility: Rules focus strictly on authorization and relational integrity rather than 
+     *   validating non-security data types or full object shapes.
+     */
+
+    // --- Global Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** 
+     * Combined check for existence and ownership. 
+     * Ensures we don't try to modify or delete a document that doesn't exist.
+     */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** 
+     * Checks if the authenticated user is the author based on an internal field.
+     */
+    function isAuthor(authorId) {
+      return isSignedIn() && request.auth.uid == authorId;
+    }
+
+    /** 
+     * Checks if the authenticated user is listed in a list of participants or members.
+     */
+    function isMember(participantIds) {
+      return isSignedIn() && request.auth.uid in participantIds;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for user profiles. Users can manage their own profiles; everyone can view them.
+     * @path /users/{userId}
+     * @allow (create) if the UID matches the document ID.
+     * @deny (update) if the user tries to modify a profile that isn't theirs.
+     * @principle Self-creation and owner-only writes.
+     */
+    match /users/{userId} {
+      allow get, list: if true;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Tracking which posts a user has liked.
+       * @path /users/{userId}/liked_posts/{postId}
+       * @allow (list) only for the owner of the like list.
+       * @principle Path-based ownership for private activity tracking.
+       */
+      match /liked_posts/{postId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Tracking which posts a user has reposted.
+       * @path /users/{userId}/reposted_posts/{postId}
+       * @allow (create) if the userId in the path matches the auth UID.
+       * @principle Path-based ownership for user activity.
+       */
+      match /reposted_posts/{postId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Outgoing follow relationships.
+       * @path /users/{userId}/following/{followingId}
+       * @allow (list) for everyone to see who a user follows.
+       * @principle Public read with path-based owner-only writes.
+       */
+      match /following/{followingId} {
+        allow get, list: if true;
+        allow create: if isOwner(userId); // Fixed: changed 'followerId' to 'userId'
+        allow update: if isExistingOwner(userId); // Fixed: changed 'followerId' to 'userId'
+        allow delete: if isExistingOwner(userId); // Fixed: changed 'followerId' to 'userId'
+      }
+
+      /**
+       * @description Incoming follow relationships (who follows this user).
+       * @path /users/{followingId}/followers/{followerId}
+       * @allow (create) if the authenticated user is the one performing the 'follow' action.
+       * @principle Public read with author-based writes.
+       */
+      match /followers/{followerId} {
+        allow get, list: if true;
+        allow create: if isOwner(followerId);
+        allow update: if isExistingOwner(followerId);
+        allow delete: if isExistingOwner(followerId);
+      }
+
+      /**
+       * @description Private bookmarks for a user.
+       * @path /users/{userId}/bookmarks/{postId}
+       * @allow (list) restricted to the owner of the bookmarks.
+       * @principle Strict path-based ownership for private data.
+       */
+      match /bookmarks/{postId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Notifications for a specific user.
+       * @path /users/{userId}/notifications/{notificationId}
+       * @allow (get) if the user is the recipient.
+       * @deny (list) for any user other than the recipient.
+       * @principle Ownership-based access to private system messages.
+       */
+      match /notifications/{notificationId} {
+        allow get, list: if isOwner(userId); // Fixed: changed 'recipientId' to 'userId'
+        allow update: if isExistingOwner(userId); // Fixed: changed 'recipientId' to 'userId'
+        // Note: Creation usually handled by backend, but allowed for prototype if sender triggers.
+        allow create: if isSignedIn();
+        allow delete: if isExistingOwner(userId); // Fixed: changed 'recipientId' to 'userId'
+      }
+    }
+
+    /**
+     * @description Public posts. Readable by all; writable only by the author.
+     * @path /posts/{postId}
+     * @allow (create) if the authorId in data matches the auth UID.
+     * @deny (update) if a user tries to edit someone else's post.
+     * @principle Authorization independence using denormalized ownership fields.
+     */
+    match /posts/{postId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow update: if resource != null && isAuthor(resource.data.authorId) && request.resource.data.authorId == resource.data.authorId;
+      allow delete: if resource != null && isAuthor(resource.data.authorId);
+
+      /**
+       * @description Public replies to a post.
+       * @path /posts/{postId}/replies/{replyId}
+       * @allow (create) if the reply's author matches the auth session.
+       * @principle Nested public content with author-only writes.
+       */
+      match /replies/{replyId} {
+        allow get, list: if true;
+        allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+        allow update: if resource != null && isAuthor(resource.data.authorId) && request.resource.data.authorId == resource.data.authorId;
+        allow delete: if resource != null && isAuthor(resource.data.authorId);
+      }
+
+      /**
+       * @description Registry of likes for a specific post (post-centric view).
+       * @path /posts/{postId}/likes/{userId}
+       * @allow (create) if the userId in the path matches the auth UID.
+       * @principle Validating relational consistency between path and auth session.
+       */
+      match /likes/{userId} {
+        allow get, list: if true;
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Registry of reposts for a specific post (post-centric view).
+       * @path /posts/{postId}/reposts/{userId}
+       * @allow (create) if the user performing the repost matches the path.
+       * @principle Author-only write patterns for interaction tracking.
+       */
+      match /reposts/{userId} {
+        allow get, list: if true;
+        allow create: if isOwner(userId);
+        allow update: if isExistingOwner(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+
+    /**
+     * @description Private direct message conversations.
+     * @path /conversations/{conversationId}
+     * @allow (get) if the user is in the participantIds array.
+     * @deny (create) if the user is not included in the participant list.
+     * @principle Shared access via denormalized membership maps/arrays.
+     */
+    match /conversations/{conversationId} {
+      allow get, list: if isMember(resource.data.participantIds);
+      allow create: if isMember(request.resource.data.participantIds);
+      allow update: if resource != null && isMember(resource.data.participantIds);
+      allow delete: if resource != null && isMember(resource.data.participantIds);
+
+      /**
+       * @description Individual messages within a conversation.
+       * @path /conversations/{conversationId}/messages/{messageId}
+       * @allow (list) only for participants of the conversation.
+       * @principle Authorization independence via inherited membership lists.
+       */
+      match /messages/{messageId} {
+        // Messages contain denormalized participantIds for faster rules
+        allow get, list: if isMember(resource.data.participantIds);
+        allow create: if isMember(request.resource.data.participantIds) && request.resource.data.senderId == request.auth.uid;
+        allow update: if false; // Messages are typically immutable
+        allow delete: if resource != null && request.auth.uid == resource.data.senderId;
+      }
+    }
+
+    /**
+     * @description Global tags and trending topics.
+     * @path /tags/{tagId}
+     * @allow (get, list) for all users.
+     * @deny (write) Restricted to signed-in users for prototyping.
+     * @principle Public discovery with protected creation.
+     */
+    match /tags/{tagId} {
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update, delete: if false; // Tags managed by system/aggregation
+    }
+
+  }
+}
