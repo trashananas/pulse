@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Home, Hash, Bell, Mail, Bookmark, User, Settings, PlusCircle, LogOut } from 'lucide-react';
+import { Home, Hash, Bell, Mail, Bookmark, User, Settings, PlusCircle, LogOut, Database } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
@@ -20,7 +20,6 @@ export const Navigation = () => {
     router.push('/login');
   };
 
-  // Используем UID для ссылки на профиль, чтобы гарантировать корректный поиск в БД
   const profileHref = user ? `/profile/${user.uid}` : '/login';
 
   const navItems = [
@@ -54,6 +53,17 @@ export const Navigation = () => {
             </Link>
           );
         })}
+        
+        {/* DEV ONLY LINK */}
+        <Link href="/dev-seed">
+          <div className={cn(
+            "flex items-center gap-4 p-3 rounded-full transition-all duration-200 group hover:bg-orange-500/10 text-orange-500/60 hover:text-orange-500 mt-4",
+            pathname === '/dev-seed' && "bg-orange-500/10 text-orange-500"
+          )}>
+            <Database size={26} className="group-hover:scale-110" />
+            <span className="hidden lg:block text-sm font-bold uppercase tracking-tighter">Seed Data</span>
+          </div>
+        </Link>
       </div>
 
       <div className="mt-auto px-2 space-y-4">
