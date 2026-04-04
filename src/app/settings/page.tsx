@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -12,12 +12,16 @@ import { Label } from '@/components/ui/label';
 import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { ChevronRight, User, Bell, Lock, Shield } from 'lucide-react';
+import { ChevronRight, User, Bell, Lock, Shield, Camera, Image as ImageIcon } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function SettingsPage() {
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   const userRef = useMemoFirebase(() => {
     if (!db || !user) return null;
@@ -31,6 +35,8 @@ export default function SettingsPage() {
     bio: '',
     city: '',
     website: '',
+    avatarUrl: '',
+    coverImageUrl: '',
   });
 
   useEffect(() => {
@@ -40,17 +46,34 @@ export default function SettingsPage() {
         bio: profileData.bio || '',
         city: profileData.city || '',
         website: profileData.website || '',
+        avatarUrl: profileData.avatarUrl || '',
+        coverImageUrl: profileData.coverImageUrl || '',
       });
     }
   }, [profileData]);
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        if (type === 'avatar') {
+          setFormData(prev => ({ ...prev, avatarUrl: base64String }));
+        } else {
+          setFormData(prev => ({ ...prev, coverImageUrl: base64String }));
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSave = () => {
-    if (!userRef) return;
+    if (!userRef || !user) return;
     
-    // Используем setDocumentNonBlocking с merge: true для безопасности
     setDocumentNonBlocking(userRef, {
       ...formData,
-      id: user?.uid,
+      id: user.uid,
       updatedAt: serverTimestamp(),
     }, { merge: true });
 
@@ -79,6 +102,54 @@ export default function SettingsPage() {
         </header>
 
         <div className="p-0">
+          {/* Image Upload Section */}
+          <div className="relative mb-16">
+            <div className="h-32 w-full bg-muted relative group overflow-hidden">
+              {formData.coverImageUrl ? (
+                <img src={formData.coverImageUrl} alt="Cover" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                  <ImageIcon size={32} />
+                </div>
+              )}
+              <button 
+                onClick={() => coverInputRef.current?.click()}
+                className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+              >
+                <Camera className="text-white" size={24} />
+              </button>
+              <input 
+                type="file" 
+                ref={coverInputRef} 
+                onChange={(e) => handleImageChange(e, 'cover')} 
+                className="hidden" 
+                accept="image/*" 
+              />
+            </div>
+
+            <div className="absolute left-4 -bottom-12 group">
+              <div className="relative">
+                <Avatar className="w-24 h-24 border-4 border-background shadow-xl">
+                  <AvatarImage src={formData.avatarUrl} />
+                  <AvatarFallback className="text-2xl font-bold">{formData.displayName?.[0] || 'У'}</AvatarFallback>
+                </Avatar>
+                <button 
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute inset-0 bg-black/40 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                >
+                  <Camera className="text-white" size={20} />
+                </button>
+                <input 
+                  type="file" 
+                  ref={avatarInputRef} 
+                  onChange={(e) => handleImageChange(e, 'avatar')} 
+                  className="hidden" 
+                  accept="image/*" 
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="border-b border-border/30">
             {menuItems.map((item, i) => (
               <div key={i} className="flex items-center justify-between p-4 hover:bg-accent/20 cursor-pointer transition-colors">
