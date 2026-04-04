@@ -32,7 +32,13 @@ export default function ProfilePage() {
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
   }, [db, profileId]);
 
+  const repostsQuery = useMemoFirebase(() => {
+    if (!db || !profileId) return null;
+    return collection(db, 'users', profileId, 'reposted_posts');
+  }, [db, profileId]);
+
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
+  const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
 
   const isOwnProfile = currentUser?.uid === profileId;
 
@@ -57,26 +63,32 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
-  const sortedPosts = userPosts ? [...userPosts].sort((a, b) => {
-    const timeA = a.createdAt?.toMillis?.() || 0;
-    const timeB = b.createdAt?.toMillis?.() || 0;
+  // Объединяем свои посты и репосты
+  const combinedFeed = [
+    ...(userPosts || []),
+    ...(reposts?.map(r => ({ ...r.postData, isRepost: true, repostedAt: r.createdAt, repostId: r.id })) || [])
+  ].sort((a, b) => {
+    const timeA = (a.repostedAt || a.createdAt)?.toMillis?.() || 0;
+    const timeB = (b.repostedAt || b.createdAt)?.toMillis?.() || 0;
     return timeB - timeA;
-  }) : [];
+  });
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
-      <div className="hidden md:block w-20 lg:w-64">
-        <Navigation />
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground w-full">
+      <div className="hidden md:flex flex-1 justify-end">
+        <div className="w-20 lg:w-64 flex-shrink-0">
+          <Navigation />
+        </div>
       </div>
 
-      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="w-full max-w-[600px] border-l border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{sortedPosts.length} поста</p>
+            <p className="text-xs text-muted-foreground">{combinedFeed.length} поста</p>
           </div>
         </header>
 
@@ -96,9 +108,11 @@ export default function ProfilePage() {
                 <AvatarFallback className="text-4xl">{displayUser.displayName?.[0] || 'У'}</AvatarFallback>
               </Avatar>
               {isOwnProfile ? (
-                <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
-                  Редактировать
-                </Button>
+                <Link href="/settings">
+                  <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
+                    Редактировать
+                  </Button>
+                </Link>
               ) : (
                 <Button className="rounded-full px-6 font-black bg-primary text-white hover:bg-primary/90">
                   Читать
@@ -148,11 +162,11 @@ export default function ProfilePage() {
               <TabsTrigger value="likes" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Лайки</TabsTrigger>
             </TabsList>
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
-              {isPostsLoading ? (
-                <div className="p-8 text-center text-muted-foreground">Загрузка постов...</div>
-              ) : sortedPosts.length > 0 ? (
-                sortedPosts.map((post) => (
-                  <PostCard key={post.id} post={post} />
+              {isPostsLoading || isRepostsLoading ? (
+                <div className="p-8 text-center text-muted-foreground">Загрузка ленты...</div>
+              ) : combinedFeed.length > 0 ? (
+                combinedFeed.map((post) => (
+                  <PostCard key={post.repostId || post.id} post={post} isProfileView />
                 ))
               ) : (
                 <div className="p-12 text-center text-muted-foreground">
@@ -164,9 +178,12 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:block w-80">
-        <RightSidebar />
+      <div className="hidden lg:flex flex-1">
+        <div className="w-80 flex-shrink-0">
+          <RightSidebar />
+        </div>
       </div>
+
       <MobileNav />
     </div>
   );

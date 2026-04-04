@@ -14,9 +14,10 @@ import { ru } from 'date-fns/locale';
 
 interface PostCardProps {
   post: any;
+  isProfileView?: boolean;
 }
 
-export const PostCard = ({ post }: PostCardProps) => {
+export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
@@ -90,10 +91,11 @@ export const PostCard = ({ post }: PostCardProps) => {
       const repostData = { 
         userId: user.uid, 
         postId: postId, 
-        createdAt: serverTimestamp() 
+        createdAt: serverTimestamp(),
+        postData: { ...post, id: postId } // Сохраняем копию поста для ленты репостов
       };
-      setDocumentNonBlocking(postRepostRef, repostData, { merge: true });
-      setDocumentNonBlocking(userRepostRef, { createdAt: serverTimestamp() }, { merge: true });
+      setDocumentNonBlocking(postRepostRef, { userId: user.uid, createdAt: serverTimestamp() }, { merge: true });
+      setDocumentNonBlocking(userRepostRef, repostData, { merge: true });
       updateDocumentNonBlocking(postRef, {
         repostCount: increment(1)
       });
@@ -124,6 +126,12 @@ export const PostCard = ({ post }: PostCardProps) => {
 
   return (
     <article className="border-b border-border/50 px-4 py-4 hover:bg-white/[0.02] transition-colors cursor-pointer group/card">
+      {post.isRepost && (
+        <div className="flex items-center gap-2 mb-2 ml-10 text-xs font-bold text-muted-foreground">
+          <Repeat2 size={14} />
+          <span>Репостнуто</span>
+        </div>
+      )}
       <div className="flex gap-4">
         <Link href={`/profile/${post.authorId}`} onClick={(e) => e.stopPropagation()}>
           <Avatar className="w-12 h-12 border border-border/50 hover:opacity-80 transition-opacity">
