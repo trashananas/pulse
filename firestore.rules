@@ -4,50 +4,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ
-     * FORCE DEPLOY TRIGGER: 2024-03-21_16-00_GLOBAL_READ_ACCESS
+     * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ (ОТКРЫТЫЙ ДОСТУП)
+     * ВНИМАНИЕ: Эти правила разрешают чтение и запись всем пользователям.
+     * Используется только для отладки и разработки.
+     * FORCE DEPLOY TRIGGER: 2024-03-21_16-45_UNRESTRICTED_ACCESS
      */
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    // Разрешаем чтение абсолютно всех данных всем пользователям (публичный доступ на чтение)
-    // Это гарантирует работу ленты, поиска и профилей без ошибок разрешений
     match /{document=**} {
-      allow read: if true;
-    }
-
-    // Правила записи (более строгие)
-    match /posts/{postId} {
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
-
-      match /likes/{userId} {
-        allow write: if isOwner(userId);
-      }
-    }
-
-    match /users/{userId} {
-      allow write: if isOwner(userId);
-
-      match /notifications/{notificationId} {
-        allow write: if isOwner(userId);
-      }
-      match /bookmarks/{postId} {
-        allow write: if isOwner(userId);
-      }
-      match /liked_posts/{postId} {
-        allow write: if isOwner(userId);
-      }
-    }
-
-    match /tags/{tagId} {
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
   }
 }
