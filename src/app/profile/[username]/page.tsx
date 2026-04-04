@@ -44,7 +44,7 @@ export default function ProfilePage() {
 
   const isOwnProfile = currentUser?.uid === profileId;
 
-  if (isAuthLoading) {
+  if (isAuthLoading || isProfileLoading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
@@ -55,9 +55,9 @@ export default function ProfilePage() {
   const displayUser = {
     displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0]) : 'Пользователь'),
     username: profileData?.username || `@${(profileData?.email || currentUser?.email)?.split('@')[0] || 'user'}`,
-    bio: profileData?.bio || 'Этот пользователь еще не заполнил информацию о себе.',
-    location: profileData?.city || 'Земля',
-    website: profileData?.website || 'pulse.app',
+    bio: profileData?.bio || '',
+    location: profileData?.city || '',
+    website: profileData?.website || '',
     joinedDate: profileData?.createdAt ? new Date(profileData.createdAt).toLocaleDateString('ru-RU') : 'недавно',
     followers: profileData?.followerCount || 0,
     following: profileData?.followingCount || 0,
@@ -65,11 +65,11 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
-  // Функция для получения времени в миллисекундах для сортировки
   const getTime = (date: any) => {
     if (!date) return 0;
     if (typeof date.toMillis === 'function') return date.toMillis();
     if (typeof date === 'string') return new Date(date).getTime();
+    if (date.toDate) return date.toDate().getTime();
     return 0;
   };
 
@@ -89,16 +89,12 @@ export default function ProfilePage() {
   });
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
-      {/* Левая колонка - Навигация (прижата к краю) */}
-      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
-        <div className="w-20 lg:w-64">
-          <Navigation />
-        </div>
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+      <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
+        <Navigation />
       </div>
 
-      {/* Центральная колонка - Лента (фиксированная 600px) */}
-      <main className="w-full max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
@@ -142,17 +138,21 @@ export default function ProfilePage() {
               <p className="text-muted-foreground">{displayUser.username}</p>
             </div>
 
-            <p className="mt-4 text-[15px] leading-relaxed">{displayUser.bio}</p>
+            {displayUser.bio && <p className="mt-4 text-[15px] leading-relaxed">{displayUser.bio}</p>}
 
             <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-sm text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <MapPin size={16} />
-                <span>{displayUser.location}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <LinkIcon size={16} />
-                <span className="text-primary">{displayUser.website}</span>
-              </div>
+              {displayUser.location && (
+                <div className="flex items-center gap-1">
+                  <MapPin size={16} />
+                  <span>{displayUser.location}</span>
+                </div>
+              )}
+              {displayUser.website && (
+                <div className="flex items-center gap-1">
+                  <LinkIcon size={16} />
+                  <span className="text-primary">{displayUser.website}</span>
+                </div>
+              )}
               <div className="flex items-center gap-1">
                 <Calendar size={16} />
                 <span>Регистрация: {displayUser.joinedDate}</span>
@@ -195,8 +195,7 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      {/* Правая колонка - Сайдбар (растянут до правого края) */}
-      <div className="hidden lg:flex flex-1 border-l border-border/50">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0">
         <RightSidebar />
       </div>
 

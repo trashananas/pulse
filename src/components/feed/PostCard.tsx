@@ -92,7 +92,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
         userId: user.uid, 
         postId: postId, 
         createdAt: serverTimestamp(),
-        postData: { ...post, id: postId } 
+        postData: { ...post, id: postId, isRepost: false } 
       };
       setDocumentNonBlocking(postRepostRef, { userId: user.uid, createdAt: serverTimestamp() }, { merge: true });
       setDocumentNonBlocking(userRepostRef, repostData, { merge: true });

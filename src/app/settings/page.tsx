@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { useUser, useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { ChevronRight, User, Bell, Lock, Shield } from 'lucide-react';
@@ -47,10 +47,12 @@ export default function SettingsPage() {
   const handleSave = () => {
     if (!userRef) return;
     
-    updateDocumentNonBlocking(userRef, {
+    // Используем setDocumentNonBlocking с merge: true для безопасности
+    setDocumentNonBlocking(userRef, {
       ...formData,
+      id: user?.uid,
       updatedAt: serverTimestamp(),
-    });
+    }, { merge: true });
 
     toast({
       title: "Настройки сохранены",
@@ -66,12 +68,12 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
         <Navigation />
       </div>
 
-      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex items-center">
           <h1 className="text-xl font-black">Настройки</h1>
         </header>
@@ -148,7 +150,7 @@ export default function SettingsPage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0">
         <RightSidebar />
       </div>
 
