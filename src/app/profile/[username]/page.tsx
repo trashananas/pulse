@@ -183,7 +183,7 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1 border-l border-border/50 overflow-hidden">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
 
