@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Image as ImageIcon, Smile, X } from 'lucide-react';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp } from 'firebase/firestore';
+import Image from 'next/image';
 
 export const CreatePost = () => {
   const { user } = useUser();
@@ -76,10 +77,10 @@ export const CreatePost = () => {
           
           {selectedImage && (
             <div className="relative rounded-2xl overflow-hidden border border-border/50 aspect-video max-h-80 w-full group bg-muted">
-              <img src={selectedImage} alt="Preview" className="w-full h-full object-cover" />
+              <Image src={selectedImage} alt="Selected preview" fill className="object-cover" />
               <button 
                 onClick={() => setSelectedImage(null)}
-                className="absolute top-3 right-3 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-all"
+                className="absolute top-3 right-3 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-all z-10"
               >
                 <X size={16} />
               </button>

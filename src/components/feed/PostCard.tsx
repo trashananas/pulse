@@ -103,11 +103,12 @@ export const PostCard = ({ post }: PostCardProps) => {
           <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{post.text}</p>
           
           {post.imageUrl && (
-            <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video w-full">
-              <img 
+            <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video w-full h-[300px]">
+              <Image 
                 src={post.imageUrl} 
-                alt="Post content" 
-                className="w-full h-full object-cover transition-transform duration-500 group-hover/card:scale-[1.01]" 
+                alt="Post media" 
+                fill
+                className="object-cover transition-transform duration-500 group-hover/card:scale-[1.01]" 
               />
             </div>
           )}
