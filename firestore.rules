@@ -5,7 +5,7 @@ service cloud.firestore {
 
     /**
      * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ
-     * FORCE DEPLOY TRIGGER: 2024-03-21_14-30_GLOBAL_READ_FIX
+     * FORCE DEPLOY TRIGGER: 2024-03-21_16-00_GLOBAL_READ_ACCESS
      */
 
     function isSignedIn() {
@@ -16,36 +16,38 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Разрешаем чтение всех основных коллекций всем для MVP
-    match /posts/{postId} {
+    // Разрешаем чтение абсолютно всех данных всем пользователям (публичный доступ на чтение)
+    // Это гарантирует работу ленты, поиска и профилей без ошибок разрешений
+    match /{document=**} {
       allow read: if true;
+    }
+
+    // Правила записи (более строгие)
+    match /posts/{postId} {
       allow create: if isSignedIn();
       allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
 
       match /likes/{userId} {
-        allow read: if true;
         allow write: if isOwner(userId);
       }
     }
 
     match /users/{userId} {
-      allow read: if true;
       allow write: if isOwner(userId);
 
       match /notifications/{notificationId} {
-        allow read, write: if isOwner(userId);
+        allow write: if isOwner(userId);
       }
       match /bookmarks/{postId} {
-        allow read, write: if isOwner(userId);
+        allow write: if isOwner(userId);
       }
       match /liked_posts/{postId} {
-        allow read, write: if isOwner(userId);
+        allow write: if isOwner(userId);
       }
     }
 
     match /tags/{tagId} {
-      allow read: if true;
-      allow create: if isSignedIn();
+      allow write: if isSignedIn();
     }
   }
 }

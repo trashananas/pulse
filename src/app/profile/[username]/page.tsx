@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const { user: currentUser } = useUser();
   const db = useFirestore();
 
-  // Пытаемся получить данные пользователя (в нашем MVP profileId может быть UID)
+  // Пытаемся получить данные пользователя из коллекции users
   const userRef = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return doc(db, 'users', profileId);
@@ -45,18 +45,18 @@ export default function ProfilePage() {
     );
   }
 
-  // Если профиля нет в БД, используем дефолтные значения (для анонимов/новых юзеров)
-  const displayUser = profileData || {
-    displayName: profileId.startsWith('me') ? (currentUser?.displayName || 'Пользователь') : 'Неизвестный',
-    username: `@${profileId}`,
-    bio: 'Этот пользователь еще не заполнил информацию о себе.',
-    location: 'Земля',
-    website: 'pulse.app',
-    joinedDate: 'Недавно',
-    followers: 0,
-    following: 0,
-    avatarUrl: currentUser?.photoURL || '',
-    coverImageUrl: 'https://picsum.photos/seed/profile/800/200',
+  // Данные для отображения: берем из БД или используем данные из Auth для текущего юзера
+  const displayUser = {
+    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || 'Пользователь') : 'Пользователь'),
+    username: profileData?.username || `@user_${profileId.slice(0, 5)}`,
+    bio: profileData?.bio || 'Этот пользователь еще не заполнил информацию о себе.',
+    location: profileData?.city || 'Земля',
+    website: profileData?.website || 'pulse.app',
+    joinedDate: profileData?.createdAt ? new Date(profileData.createdAt).toLocaleDateString('ru-RU') : 'недавно',
+    followers: profileData?.followerCount || 0,
+    following: profileData?.followingCount || 0,
+    avatarUrl: profileData?.avatarUrl || (isOwnProfile ? currentUser?.photoURL : null) || '',
+    coverImageUrl: profileData?.coverImageUrl || 'https://picsum.photos/seed/profile/800/200',
   };
 
   return (
@@ -82,14 +82,14 @@ export default function ProfilePage() {
               src={displayUser.coverImageUrl} 
               alt="Cover" 
               className="w-full h-full object-cover" 
-              data-ai-hint="abstract landscape"
+              data-ai-hint="minimal background"
             />
           </div>
           <div className="px-4">
             <div className="flex justify-between items-end -mt-16 mb-4">
               <Avatar className="w-32 h-32 border-4 border-background rounded-full shadow-xl">
                 <AvatarImage src={displayUser.avatarUrl} />
-                <AvatarFallback>{displayUser.displayName?.[0] || 'У'}</AvatarFallback>
+                <AvatarFallback className="text-4xl">{displayUser.displayName?.[0] || 'У'}</AvatarFallback>
               </Avatar>
               {isOwnProfile ? (
                 <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
@@ -116,7 +116,7 @@ export default function ProfilePage() {
               </div>
               <div className="flex items-center gap-1">
                 <LinkIcon size={16} />
-                <a href="#" className="text-primary hover:underline">{displayUser.website}</a>
+                <span className="text-primary">{displayUser.website}</span>
               </div>
               <div className="flex items-center gap-1">
                 <Calendar size={16} />
