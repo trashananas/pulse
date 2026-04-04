@@ -1,0 +1,29 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "avatar-1",
+      "description": "User profile avatar 1",
+      "imageUrl": "https://picsum.photos/seed/avatar1/150/150",
+      "imageHint": "portrait person"
+    },
+    {
+      "id": "avatar-2",
+      "description": "User profile avatar 2",
+      "imageUrl": "https://picsum.photos/seed/avatar2/150/150",
+      "imageHint": "portrait person"
+    },
+    {
+      "id": "post-1",
+      "description": "Landscape for a post",
+      "imageUrl": "https://picsum.photos/seed/post1/800/600",
+      "imageHint": "minimalist landscape"
+    },
+    {
+      "id": "post-2",
+      "description": "Abstract architecture for a post",
+      "imageUrl": "https://picsum.photos/seed/post2/800/600",
+      "imageHint": "abstract architecture"
+    }
+  ]
+}
