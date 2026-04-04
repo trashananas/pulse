@@ -2,8 +2,8 @@
 "use client"
 
 import { useParams } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, collectionGroup, orderBy } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, where, doc, collectionGroup, orderBy, serverTimestamp, increment } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -26,6 +26,37 @@ export default function ProfilePage() {
   }, [db, profileId]);
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
+
+  // Состояние подписки
+  const followRef = useMemoFirebase(() => {
+    if (!db || !currentUser || !profileId || currentUser.uid === profileId) return null;
+    return doc(db, 'users', currentUser.uid, 'following', profileId);
+  }, [db, currentUser, profileId]);
+
+  const { data: followDoc } = useDoc(followRef);
+  const isFollowing = !!followDoc;
+
+  const handleFollow = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!db || !currentUser || !profileId || currentUser.uid === profileId) return;
+
+    const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', profileId);
+    const targetFollowersRef = doc(db, 'users', profileId, 'followers', currentUser.uid);
+    const myProfileRef = doc(db, 'users', currentUser.uid);
+    const targetProfileRef = doc(db, 'users', profileId);
+
+    if (isFollowing) {
+      deleteDocumentNonBlocking(myFollowingRef);
+      deleteDocumentNonBlocking(targetFollowersRef);
+      updateDocumentNonBlocking(myProfileRef, { followingCount: increment(-1) });
+      updateDocumentNonBlocking(targetProfileRef, { followerCount: increment(-1) });
+    } else {
+      setDocumentNonBlocking(myFollowingRef, { createdAt: serverTimestamp() }, { merge: true });
+      setDocumentNonBlocking(targetFollowersRef, { createdAt: serverTimestamp() }, { merge: true });
+      updateDocumentNonBlocking(myProfileRef, { followingCount: increment(1) });
+      updateDocumentNonBlocking(targetProfileRef, { followerCount: increment(1) });
+    }
+  };
 
   // 1. Посты и репосты
   const userPostsQuery = useMemoFirebase(() => {
@@ -144,8 +175,15 @@ export default function ProfilePage() {
                   </Button>
                 </Link>
               ) : (
-                <Button className="rounded-full px-6 font-black bg-primary text-white hover:bg-primary/90">
-                  Читать
+                <Button 
+                  onClick={handleFollow}
+                  className={`rounded-full px-6 font-black transition-colors ${
+                    isFollowing 
+                    ? "bg-transparent border border-zinc-700 text-white hover:bg-red-500/10 hover:text-red-500 hover:border-red-500" 
+                    : "bg-white text-black hover:bg-white/90"
+                  }`}
+                >
+                  {isFollowing ? "Отписаться" : "Читать"}
                 </Button>
               )}
             </div>
