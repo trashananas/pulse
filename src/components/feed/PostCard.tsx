@@ -67,8 +67,14 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
       });
     } else {
       const likeData = { userId: user.uid, createdAt: serverTimestamp() };
+      const userLikeData = { 
+        userId: user.uid, 
+        postId: postId, 
+        createdAt: serverTimestamp(),
+        postData: post 
+      };
       setDocumentNonBlocking(postLikeRef, likeData, { merge: true });
-      setDocumentNonBlocking(userLikeRef, { createdAt: serverTimestamp() }, { merge: true });
+      setDocumentNonBlocking(userLikeRef, userLikeData, { merge: true });
       updateDocumentNonBlocking(postRef, {
         likeCount: increment(1)
       });
@@ -123,7 +129,10 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   };
 
   const navigateToPost = () => {
-    router.push(`/post/${postId}`);
+    // Если это не "настоящий" пост, а комментарий в ленте ответов, 
+    // всё равно пытаемся перейти к его родительскому посту
+    const targetId = post.postId || postId;
+    router.push(`/post/${targetId}`);
   };
 
   const timestamp = post.createdAt?.toDate 

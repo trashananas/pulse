@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc } from 'firebase/firestore';
+import { collection, query, where, doc, collectionGroup, orderBy } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -27,13 +27,12 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Получаем посты, созданные автором
+  // 1. Посты и репосты для основной ленты
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
   }, [db, profileId]);
 
-  // Получаем репосты автора
   const repostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return collection(db, 'users', profileId, 'reposted_posts');
@@ -41,6 +40,23 @@ export default function ProfilePage() {
 
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
   const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
+
+  // 2. Ответы (через collectionGroup)
+  const repliesQuery = useMemoFirebase(() => {
+    if (!db || !profileId) return null;
+    return query(
+      collectionGroup(db, 'replies'),
+      where('authorId', '==', profileId)
+    );
+  }, [db, profileId]);
+  const { data: userReplies, isLoading: isRepliesLoading } = useCollection(repliesQuery);
+
+  // 3. Лайки
+  const likesQuery = useMemoFirebase(() => {
+    if (!db || !profileId) return null;
+    return query(collection(db, 'users', profileId, 'liked_posts'), orderBy('createdAt', 'desc'));
+  }, [db, profileId]);
+  const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
   const isOwnProfile = currentUser?.uid === profileId;
 
@@ -73,7 +89,7 @@ export default function ProfilePage() {
     return 0;
   };
 
-  // Объединяем посты и репосты в одну ленту
+  // Объединяем посты и репосты
   const combinedFeed = [
     ...(userPosts || []).map(p => ({ ...p, isDirectPost: true })),
     ...(reposts?.map(r => ({ 
@@ -88,6 +104,9 @@ export default function ProfilePage() {
     return timeB - timeA;
   });
 
+  // Медиа - посты с картинками
+  const mediaFeed = combinedFeed.filter(p => p.imageUrl);
+
   return (
     <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
@@ -101,7 +120,7 @@ export default function ProfilePage() {
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{combinedFeed.length} постов и репостов</p>
+            <p className="text-xs text-muted-foreground">{combinedFeed.length} записей</p>
           </div>
         </header>
 
@@ -150,7 +169,7 @@ export default function ProfilePage() {
               {displayUser.website && (
                 <div className="flex items-center gap-1">
                   <LinkIcon size={16} />
-                  <span className="text-primary">{displayUser.website}</span>
+                  <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" className="text-primary hover:underline">{displayUser.website}</a>
                 </div>
               )}
               <div className="flex items-center gap-1">
@@ -178,24 +197,57 @@ export default function ProfilePage() {
               <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Медиа</TabsTrigger>
               <TabsTrigger value="likes" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Лайки</TabsTrigger>
             </TabsList>
+            
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
               {isPostsLoading || isRepostsLoading ? (
-                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка ленты...</div>
+                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка...</div>
               ) : combinedFeed.length > 0 ? (
                 combinedFeed.map((post) => (
                   <PostCard key={post.repostId || post.id} post={post} isProfileView />
                 ))
               ) : (
-                <div className="p-12 text-center text-muted-foreground">
-                  Пользователь еще ничего не опубликовал.
-                </div>
+                <div className="p-12 text-center text-muted-foreground">Здесь пока пусто</div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="replies" className="mt-0 divide-y divide-border/30">
+              {isRepliesLoading ? (
+                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка ответов...</div>
+              ) : userReplies && userReplies.length > 0 ? (
+                userReplies.map((reply) => (
+                  <PostCard key={reply.id} post={reply} />
+                ))
+              ) : (
+                <div className="p-12 text-center text-muted-foreground">Вы еще не отвечали на посты</div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="media" className="mt-0 divide-y divide-border/30">
+              {mediaFeed.length > 0 ? (
+                mediaFeed.map((post) => (
+                  <PostCard key={post.repostId || post.id} post={post} />
+                ))
+              ) : (
+                <div className="p-12 text-center text-muted-foreground">Нет постов с медиафайлами</div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="likes" className="mt-0 divide-y divide-border/30">
+              {isLikesLoading ? (
+                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка лайков...</div>
+              ) : likedItems && likedItems.length > 0 ? (
+                likedItems.map((item) => (
+                  <PostCard key={item.id} post={item.postData || item} />
+                ))
+              ) : (
+                <div className="p-12 text-center text-muted-foreground">Вы еще не ставили лайки</div>
               )}
             </TabsContent>
           </Tabs>
         </div>
       </main>
 
-      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
 
