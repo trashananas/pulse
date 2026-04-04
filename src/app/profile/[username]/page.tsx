@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc, orderBy } from 'firebase/firestore';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -27,7 +27,7 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Получаем посты автора
+  // Получаем посты, созданные автором
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
@@ -65,35 +65,47 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
+  // Функция для получения времени в миллисекундах для сортировки
+  const getTime = (date: any) => {
+    if (!date) return 0;
+    if (typeof date.toMillis === 'function') return date.toMillis();
+    if (typeof date === 'string') return new Date(date).getTime();
+    return 0;
+  };
+
   // Объединяем посты и репосты в одну ленту
   const combinedFeed = [
-    ...(userPosts || []),
+    ...(userPosts || []).map(p => ({ ...p, isDirectPost: true })),
     ...(reposts?.map(r => ({ 
-      ...r.postData, 
+      ...(r.postData || {}), 
       isRepost: true, 
       repostedAt: r.createdAt, 
       repostId: r.id 
     })) || [])
   ].sort((a, b) => {
-    const timeA = (a.repostedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0);
-    const timeB = (b.repostedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0);
+    const timeA = a.isRepost ? getTime(a.repostedAt) : getTime(a.createdAt);
+    const timeB = b.isRepost ? getTime(b.repostedAt) : getTime(b.createdAt);
     return timeB - timeA;
   });
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
-      <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
-        <Navigation />
+      {/* Левая колонка - Навигация (прижата к краю) */}
+      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
+        <div className="w-20 lg:w-64">
+          <Navigation />
+        </div>
       </div>
 
-      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      {/* Центральная колонка - Лента (фиксированная 600px) */}
+      <main className="w-full max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{combinedFeed.length} постов</p>
+            <p className="text-xs text-muted-foreground">{combinedFeed.length} постов и репостов</p>
           </div>
         </header>
 
@@ -168,7 +180,7 @@ export default function ProfilePage() {
             </TabsList>
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
               {isPostsLoading || isRepostsLoading ? (
-                <div className="p-8 text-center text-muted-foreground">Загрузка ленты...</div>
+                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка ленты...</div>
               ) : combinedFeed.length > 0 ? (
                 combinedFeed.map((post) => (
                   <PostCard key={post.repostId || post.id} post={post} isProfileView />
@@ -183,7 +195,8 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
+      {/* Правая колонка - Сайдбар (растянут до правого края) */}
+      <div className="hidden lg:flex flex-1 border-l border-border/50">
         <RightSidebar />
       </div>
 
