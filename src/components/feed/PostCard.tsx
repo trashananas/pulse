@@ -20,20 +20,20 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
-  // Проверка лайка
+  if (!post) return null;
+
   const likeRef = useMemoFirebase(() => {
-    if (!db || !user || !post.id) return null;
+    if (!db || !user || !post?.id) return null;
     return doc(db, 'posts', post.id, 'likes', user.uid);
-  }, [db, user, post.id]);
+  }, [db, user, post?.id]);
   
   const { data: likeDoc } = useDoc(likeRef);
   const isLiked = !!likeDoc;
 
-  // Проверка закладки
   const bookmarkRef = useMemoFirebase(() => {
-    if (!db || !user || !post.id) return null;
+    if (!db || !user || !post?.id) return null;
     return doc(db, 'users', user.uid, 'bookmarks', post.id);
-  }, [db, user, post.id]);
+  }, [db, user, post?.id]);
 
   const { data: bookmarkDoc } = useDoc(bookmarkRef);
   const isBookmarked = !!bookmarkDoc;
