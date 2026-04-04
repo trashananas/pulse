@@ -46,15 +46,13 @@ export default function Home() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
-      {/* Левая колонка - Навигация прижата влево */}
-      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
-        <div className="w-20 lg:w-64 flex-shrink-0">
-          <Navigation />
-        </div>
+      {/* Левая колонка - Навигация фиксированной ширины */}
+      <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
+        <Navigation />
       </div>
 
-      {/* Центральная колонка - Лента */}
-      <main className="w-full max-w-[600px] border-l border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0 flex-shrink-0">
+      {/* Центральная колонка - Лента, занимает всё свободное место */}
+      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50">
           <div className="px-4 h-14 flex items-center">
             <h1 className="text-xl font-black">Главная</h1>
@@ -101,8 +99,8 @@ export default function Home() {
         </header>
       </main>
 
-      {/* Правая колонка - Сайдбар прижат вправо */}
-      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
+      {/* Правая колонка - Сайдбар фиксированной ширины */}
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
 

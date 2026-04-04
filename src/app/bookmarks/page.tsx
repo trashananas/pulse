@@ -21,13 +21,11 @@ export default function BookmarksPage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
-      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
-        <div className="w-20 lg:w-64 flex-shrink-0">
-          <Navigation />
-        </div>
+      <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
+        <Navigation />
       </div>
 
-      <main className="w-full max-w-[600px] border-l border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0 flex-shrink-0">
+      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex flex-col justify-center">
           <h1 className="text-xl font-black">Закладки</h1>
           <p className="text-xs text-muted-foreground">@{user?.email?.split('@')[0]}</p>
@@ -52,7 +50,7 @@ export default function BookmarksPage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
       <MobileNav />

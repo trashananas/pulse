@@ -74,13 +74,11 @@ export default function ProfilePage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
-      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
-        <div className="w-20 lg:w-64 flex-shrink-0">
-          <Navigation />
-        </div>
+      <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
+        <Navigation />
       </div>
 
-      <main className="w-full max-w-[600px] border-l border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0 flex-shrink-0">
+      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
@@ -177,7 +175,7 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
 
