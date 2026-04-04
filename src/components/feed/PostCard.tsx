@@ -7,8 +7,8 @@ import { MessageCircle, Repeat2, Heart, Share, Bookmark, MoreHorizontal } from '
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { doc, serverTimestamp, increment } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
 
@@ -44,16 +44,25 @@ export const PostCard = ({ post }: PostCardProps) => {
     e.stopPropagation();
     if (!db || !user || !postId) return;
 
+    const postRef = doc(db, 'posts', postId);
     const postLikeRef = doc(db, 'posts', postId, 'likes', user.uid);
     const userLikeRef = doc(db, 'users', user.uid, 'liked_posts', postId);
 
     if (isLiked) {
       deleteDocumentNonBlocking(postLikeRef);
       deleteDocumentNonBlocking(userLikeRef);
+      // Уменьшаем счетчик на 1
+      updateDocumentNonBlocking(postRef, {
+        likeCount: increment(-1)
+      });
     } else {
       const likeData = { userId: user.uid, createdAt: serverTimestamp() };
       setDocumentNonBlocking(postLikeRef, likeData, { merge: true });
       setDocumentNonBlocking(userLikeRef, { createdAt: serverTimestamp() }, { merge: true });
+      // Увеличиваем счетчик на 1
+      updateDocumentNonBlocking(postRef, {
+        likeCount: increment(1)
+      });
     }
   };
 
