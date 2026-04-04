@@ -11,42 +11,46 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // РАЗРЕШАЕМ collectionGroup запросы для ответов и лайков
-    // Это критически важно для вкладок в профиле
+    // КРИТИЧЕСКИ ВАЖНО: Разрешаем collectionGroup запросы
+    // Эти правила должны быть вне конкретных путей для работы поиска по всей БД
     match /{path=**}/replies/{replyId} {
-      allow read: if true;
+      allow read, list: if true;
     }
     
     match /{path=**}/liked_posts/{postId} {
-      allow read: if true;
+      allow read, list: if true;
+    }
+
+    match /{path=**}/reposted_posts/{postId} {
+      allow read, list: if true;
     }
 
     // Профили пользователей
     match /users/{userId} {
-      allow read: if true;
+      allow read, list: if true;
       allow write: if isOwner(userId);
       
       // Подписки и подписчики
       match /followers/{followerId} {
-        allow read: if true;
+        allow read, list: if true;
         allow write: if signedIn() && request.auth.uid == followerId;
       }
       
       match /following/{followingId} {
-        allow read: if true;
+        allow read, list: if true;
         allow write: if isOwner(userId);
       }
 
-      // Подколлекции (лайки, репосты, закладки, уведомления)
-      match /liked_posts/{postId} { allow read: if true; allow write: if isOwner(userId); }
-      match /reposted_posts/{postId} { allow read: if true; allow write: if isOwner(userId); }
-      match /bookmarks/{postId} { allow read, write: if isOwner(userId); }
-      match /notifications/{notifId} { allow read: if isOwner(userId); allow write: if signedIn(); }
+      // Подколлекции внутри пользователя
+      match /liked_posts/{postId} { allow read, list: if true; allow write: if isOwner(userId); }
+      match /reposted_posts/{postId} { allow read, list: if true; allow write: if isOwner(userId); }
+      match /bookmarks/{postId} { allow read, write, list: if isOwner(userId); }
+      match /notifications/{notifId} { allow read, list: if isOwner(userId); allow write: if signedIn(); }
     }
 
     // Посты
     match /posts/{postId} {
-      allow read: if true;
+      allow read, list: if true;
       allow create: if signedIn();
       
       allow update: if signedIn() && (
@@ -56,31 +60,31 @@ service cloud.firestore {
       
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
-      match /likes/{userId} { allow read: if true; allow write: if isOwner(userId); }
-      match /reposts/{userId} { allow read: if true; allow write: if isOwner(userId); }
+      match /likes/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
+      match /reposts/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       
       // Ответы внутри поста
       match /replies/{replyId} { 
-        allow read: if true; 
+        allow read, list: if true; 
         allow create: if signedIn();
         allow update: if signedIn();
-        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+        allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || isOwner(resource.data.authorId));
         
-        match /likes/{userId} { allow read: if true; allow write: if isOwner(userId); }
+        match /likes/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       }
     }
 
     match /tags/{tagId} {
-      allow read: if true;
+      allow read, list: if true;
       allow write: if signedIn();
     }
 
     match /conversations/{conversationId} {
-      allow read, write: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow read, write, list: if signedIn() && request.auth.uid in resource.data.participantIds;
       match /messages/{messageId} {
-        allow read, write: if signedIn() && request.auth.uid in resource.data.participantIds;
+        allow read, write, list: if signedIn() && request.auth.uid in resource.data.participantIds;
       }
     }
   }
 }
-// Deployment ID: 2024-05-24-v10-profile-tabs-fix
+// Deployment ID: 2024-05-24-v12-collection-group-fix

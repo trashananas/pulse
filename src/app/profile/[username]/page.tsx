@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, query, where, doc, collectionGroup, orderBy, serverTimestamp, increment } from 'firebase/firestore';
+import { collection, query, where, doc, collectionGroup, orderBy, serverTimestamp, increment, limit } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -61,12 +61,19 @@ export default function ProfilePage() {
   // 1. Посты и репосты
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
-    return query(collection(db, 'posts'), where('authorId', '==', profileId));
+    return query(
+      collection(db, 'posts'), 
+      where('authorId', '==', profileId),
+      limit(50)
+    );
   }, [db, profileId]);
 
   const repostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
-    return collection(db, 'users', profileId, 'reposted_posts');
+    return query(
+      collection(db, 'users', profileId, 'reposted_posts'),
+      limit(50)
+    );
   }, [db, profileId]);
 
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
@@ -77,7 +84,8 @@ export default function ProfilePage() {
     if (!db || !profileId) return null;
     return query(
       collectionGroup(db, 'replies'),
-      where('authorId', '==', profileId)
+      where('authorId', '==', profileId),
+      limit(50)
     );
   }, [db, profileId]);
   const { data: userReplies, isLoading: isRepliesLoading } = useCollection(repliesQuery);
@@ -85,7 +93,11 @@ export default function ProfilePage() {
   // 3. Лайки
   const likesQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
-    return query(collection(db, 'users', profileId, 'liked_posts'), orderBy('createdAt', 'desc'));
+    return query(
+      collection(db, 'users', profileId, 'liked_posts'), 
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
   }, [db, profileId]);
   const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
