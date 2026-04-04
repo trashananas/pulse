@@ -27,14 +27,14 @@ export default function Notifications() {
   const { data: notifications, isLoading } = useCollection(notificationsQuery);
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground w-full">
-      <div className="hidden md:flex flex-1 justify-end">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
+      <div className="hidden md:flex flex-1 justify-start border-r border-border/50">
         <div className="w-20 lg:w-64 flex-shrink-0">
           <Navigation />
         </div>
       </div>
 
-      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="w-full max-w-[600px] border-l border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0 flex-shrink-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex items-center">
           <h1 className="text-xl font-black">Уведомления</h1>
         </header>
@@ -76,7 +76,7 @@ export default function Notifications() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1 border-l border-border/50">
+      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
         <RightSidebar />
       </div>
       <MobileNav />
