@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, doc } from 'firebase/firestore';
+import { collection, query, where, doc, orderBy } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -27,11 +27,13 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
+  // Получаем посты автора
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
   }, [db, profileId]);
 
+  // Получаем репосты автора
   const repostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return collection(db, 'users', profileId, 'reposted_posts');
@@ -63,12 +65,18 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
+  // Объединяем посты и репосты в одну ленту
   const combinedFeed = [
     ...(userPosts || []),
-    ...(reposts?.map(r => ({ ...r.postData, isRepost: true, repostedAt: r.createdAt, repostId: r.id })) || [])
+    ...(reposts?.map(r => ({ 
+      ...r.postData, 
+      isRepost: true, 
+      repostedAt: r.createdAt, 
+      repostId: r.id 
+    })) || [])
   ].sort((a, b) => {
-    const timeA = (a.repostedAt || a.createdAt)?.toMillis?.() || 0;
-    const timeB = (b.repostedAt || b.createdAt)?.toMillis?.() || 0;
+    const timeA = (a.repostedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0);
+    const timeB = (b.repostedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0);
     return timeB - timeA;
   });
 
@@ -85,7 +93,7 @@ export default function ProfilePage() {
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{combinedFeed.length} поста</p>
+            <p className="text-xs text-muted-foreground">{combinedFeed.length} постов</p>
           </div>
         </header>
 
@@ -175,7 +183,7 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
+      <div className="hidden lg:flex flex-1 border-l border-border/50 overflow-hidden">
         <RightSidebar />
       </div>
 

@@ -92,7 +92,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
         userId: user.uid, 
         postId: postId, 
         createdAt: serverTimestamp(),
-        postData: { ...post, id: postId } // Сохраняем копию поста для ленты репостов
+        postData: { ...post, id: postId } 
       };
       setDocumentNonBlocking(postRepostRef, { userId: user.uid, createdAt: serverTimestamp() }, { merge: true });
       setDocumentNonBlocking(userRepostRef, repostData, { merge: true });
@@ -128,7 +128,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     <article className="border-b border-border/50 px-4 py-4 hover:bg-white/[0.02] transition-colors cursor-pointer group/card">
       {post.isRepost && (
         <div className="flex items-center gap-2 mb-2 ml-10 text-xs font-bold text-muted-foreground">
-          <Repeat2 size={14} />
+          <Repeat2 size={14} className="text-green-500" />
           <span>Репостнуто</span>
         </div>
       )}
