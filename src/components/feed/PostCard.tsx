@@ -19,31 +19,33 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
-  // Безопасная проверка входных данных
-  if (!post || !post.id) return null;
+  // Максимально безопасная проверка входных данных
+  const postId = post?.id;
 
   const likeRef = useMemoFirebase(() => {
-    if (!db || !user || !post?.id) return null;
-    return doc(db, 'posts', post.id, 'likes', user.uid);
-  }, [db, user, post?.id]);
+    if (!db || !user || !postId) return null;
+    return doc(db, 'posts', postId, 'likes', user.uid);
+  }, [db, user, postId]);
   
   const { data: likeDoc } = useDoc(likeRef);
   const isLiked = !!likeDoc;
 
   const bookmarkRef = useMemoFirebase(() => {
-    if (!db || !user || !post?.id) return null;
-    return doc(db, 'users', user.uid, 'bookmarks', post.id);
-  }, [db, user, post?.id]);
+    if (!db || !user || !postId) return null;
+    return doc(db, 'users', user.uid, 'bookmarks', postId);
+  }, [db, user, postId]);
 
   const { data: bookmarkDoc } = useDoc(bookmarkRef);
   const isBookmarked = !!bookmarkDoc;
 
+  if (!post || !postId) return null;
+
   const handleLike = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!db || !user || !post.id) return;
+    if (!db || !user || !postId) return;
 
-    const postLikeRef = doc(db, 'posts', post.id, 'likes', user.uid);
-    const userLikeRef = doc(db, 'users', user.uid, 'liked_posts', post.id);
+    const postLikeRef = doc(db, 'posts', postId, 'likes', user.uid);
+    const userLikeRef = doc(db, 'users', user.uid, 'liked_posts', postId);
 
     if (isLiked) {
       deleteDocumentNonBlocking(postLikeRef);
@@ -57,16 +59,16 @@ export const PostCard = ({ post }: PostCardProps) => {
 
   const handleBookmark = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!db || !user || !post.id) return;
+    if (!db || !user || !postId) return;
 
-    const userBookmarkRef = doc(db, 'users', user.uid, 'bookmarks', post.id);
+    const userBookmarkRef = doc(db, 'users', user.uid, 'bookmarks', postId);
 
     if (isBookmarked) {
       deleteDocumentNonBlocking(userBookmarkRef);
     } else {
       setDocumentNonBlocking(userBookmarkRef, {
         userId: user.uid,
-        postId: post.id,
+        postId: postId,
         createdAt: serverTimestamp()
       }, { merge: true });
     }
