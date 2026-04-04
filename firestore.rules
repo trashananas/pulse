@@ -11,8 +11,13 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // Разрешаем collectionGroup запросы для ответов
+    // РАЗРЕШАЕМ collectionGroup запросы для ответов и лайков
+    // Это критически важно для вкладок в профиле
     match /{path=**}/replies/{replyId} {
+      allow read: if true;
+    }
+    
+    match /{path=**}/liked_posts/{postId} {
       allow read: if true;
     }
 
@@ -20,12 +25,6 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if true;
       allow write: if isOwner(userId);
-      
-      // Разрешаем обновление счетчиков всем авторизованным
-      allow update: if signedIn() && (
-        isOwner(userId) || 
-        request.resource.data.diff(resource.data).affectedKeys().hasAny(['followerCount', 'followingCount', 'postCount'])
-      );
       
       // Подписки и подписчики
       match /followers/{followerId} {
@@ -38,17 +37,17 @@ service cloud.firestore {
         allow write: if isOwner(userId);
       }
 
-      // Все остальные подколлекции (лайки, репосты, закладки, уведомления)
-      match /liked_posts/{postId} { allow read, write: if isOwner(userId); }
-      match /reposted_posts/{postId} { allow read, write: if isOwner(userId); }
+      // Подколлекции (лайки, репосты, закладки, уведомления)
+      match /liked_posts/{postId} { allow read: if true; allow write: if isOwner(userId); }
+      match /reposted_posts/{postId} { allow read: if true; allow write: if isOwner(userId); }
       match /bookmarks/{postId} { allow read, write: if isOwner(userId); }
-      match /notifications/{notifId} { allow read, write: if isOwner(userId); }
+      match /notifications/{notifId} { allow read: if isOwner(userId); allow write: if signedIn(); }
     }
 
     // Посты
     match /posts/{postId} {
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
+      allow create: if signedIn();
       
       allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
@@ -60,14 +59,13 @@ service cloud.firestore {
       match /likes/{userId} { allow read: if true; allow write: if isOwner(userId); }
       match /reposts/{userId} { allow read: if true; allow write: if isOwner(userId); }
       
+      // Ответы внутри поста
       match /replies/{replyId} { 
         allow read: if true; 
         allow create: if signedIn();
-        allow update: if signedIn() && (
-          isOwner(resource.data.authorId) || 
-          request.resource.data.diff(resource.data).affectedKeys().hasAny(['repliesCount', 'likeCount'])
-        );
+        allow update: if signedIn();
         allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
+        
         match /likes/{userId} { allow read: if true; allow write: if isOwner(userId); }
       }
     }
@@ -85,4 +83,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v9-following-fix
+// Deployment ID: 2024-05-24-v10-profile-tabs-fix
