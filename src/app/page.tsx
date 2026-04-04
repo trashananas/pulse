@@ -3,17 +3,18 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { CreatePost } from '@/components/feed/CreatePost';
 import { PostCard } from '@/components/feed/PostCard';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function Home() {
   const { user, isUserLoading } = useUser();
+  const db = useFirestore();
   const router = useRouter();
 
   useEffect(() => {
@@ -22,36 +23,18 @@ export default function Home() {
     }
   }, [user, isUserLoading, router]);
 
-  const mockPosts = [
-    {
-      id: 1,
-      user: {
-        name: 'Алексей Рив',
-        username: '@alex_riv',
-        avatar: PlaceHolderImages[0]?.imageUrl,
-      },
-      content: 'Минимализм — это не просто отсутствие лишнего. Это фокус на самом важном. Пробую новый интерфейс Пульса, кажется, летит! 🚀',
-      timestamp: '2ч',
-      image: PlaceHolderImages[2]?.imageUrl,
-      stats: { likes: 124, replies: 12, reposts: 45 }
-    },
-    {
-      id: 2,
-      user: {
-        name: 'Дизайн Пульс',
-        username: '@pulse_design',
-        avatar: PlaceHolderImages[1]?.imageUrl,
-      },
-      content: 'Почему мы выбрали глубокий черный? Потому что контент должен сиять. Используйте контрасты с умом. #Дизайн #UX #Пульс',
-      timestamp: '5ч',
-      stats: { likes: 342, replies: 48, reposts: 156 }
-    }
-  ];
+  // Запрос всех постов из коллекции posts, отсортированных по дате
+  const postsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(50));
+  }, [db]);
+
+  const { data: posts, isLoading: isPostsLoading } = useCollection(postsQuery);
 
   if (isUserLoading || !user) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-primary animate-pulse text-2xl font-black">ПУЛЬС...</div>
+        <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
       </div>
     );
   }
@@ -85,9 +68,18 @@ export default function Home() {
             <TabsContent value="foryou" className="mt-0">
               <CreatePost />
               <div className="flex flex-col">
-                {mockPosts.map((post) => (
-                  <PostCard key={post.id} {...post} />
-                ))}
+                {isPostsLoading ? (
+                  <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка пульса...</div>
+                ) : posts && posts.length > 0 ? (
+                  posts.map((post) => (
+                    <PostCard key={post.id} post={post} />
+                  ))
+                ) : (
+                  <div className="p-12 text-center text-muted-foreground">
+                    <p className="text-lg">В ленте пока пусто.</p>
+                    <p className="text-sm">Станьте первым, кто создаст историю!</p>
+                  </div>
+                )}
               </div>
             </TabsContent>
             <TabsContent value="following" className="mt-0">

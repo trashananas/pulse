@@ -1,48 +1,90 @@
 
 "use client"
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MessageCircle, Repeat2, Heart, Share, Bookmark, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { doc, serverTimestamp } from 'firebase/firestore';
+import { formatDistanceToNow } from 'date-fns';
+import { ru } from 'date-fns/locale';
 
 interface PostCardProps {
-  id: string | number;
-  user: {
-    name: string;
-    username: string;
-    avatar: string;
-  };
-  content: string;
-  timestamp: string;
-  image?: string;
-  stats: {
-    likes: number;
-    replies: number;
-    reposts: number;
-  };
+  post: any;
 }
 
-export const PostCard = ({ id, user, content, timestamp, image, stats }: PostCardProps) => {
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
+export const PostCard = ({ post }: PostCardProps) => {
+  const { user } = useUser();
+  const db = useFirestore();
+  
+  // Проверка лайка
+  const likeRef = useMemoFirebase(() => {
+    if (!db || !user || !post.id) return null;
+    return doc(db, 'posts', post.id, 'likes', user.uid);
+  }, [db, user, post.id]);
+  
+  const { data: likeDoc } = useDoc(likeRef);
+  const isLiked = !!likeDoc;
+
+  // Проверка закладки
+  const bookmarkRef = useMemoFirebase(() => {
+    if (!db || !user || !post.id) return null;
+    return doc(db, 'users', user.uid, 'bookmarks', post.id);
+  }, [db, user, post.id]);
+
+  const { data: bookmarkDoc } = useDoc(bookmarkRef);
+  const isBookmarked = !!bookmarkDoc;
+
+  const handleLike = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!db || !user || !post.id) return;
+
+    if (isLiked) {
+      deleteDocumentNonBlocking(doc(db, 'posts', post.id, 'likes', user.uid));
+      deleteDocumentNonBlocking(doc(db, 'users', user.uid, 'liked_posts', post.id));
+    } else {
+      const likeData = { userId: user.uid, createdAt: serverTimestamp() };
+      setDocumentNonBlocking(doc(db, 'posts', post.id, 'likes', user.uid), likeData, { merge: true });
+      setDocumentNonBlocking(doc(db, 'users', user.uid, 'liked_posts', post.id), { createdAt: serverTimestamp() }, { merge: true });
+    }
+  };
+
+  const handleBookmark = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!db || !user || !post.id) return;
+
+    if (isBookmarked) {
+      deleteDocumentNonBlocking(doc(db, 'users', user.uid, 'bookmarks', post.id));
+    } else {
+      setDocumentNonBlocking(doc(db, 'users', user.uid, 'bookmarks', post.id), {
+        userId: user.uid,
+        postId: post.id,
+        createdAt: serverTimestamp()
+      }, { merge: true });
+    }
+  };
+
+  const timestamp = post.createdAt?.toDate 
+    ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true, locale: ru })
+    : 'только что';
 
   return (
     <article className="border-b border-border/50 px-4 py-4 hover:bg-white/[0.02] transition-colors cursor-pointer group/card">
       <div className="flex gap-4">
-        <Link href={`/profile/${user.username.replace('@', '')}`} onClick={(e) => e.stopPropagation()}>
+        <Link href={`/profile/${post.authorId}`} onClick={(e) => e.stopPropagation()}>
           <Avatar className="w-12 h-12 border border-border/50 hover:opacity-80 transition-opacity">
-            <AvatarImage src={user.avatar} />
-            <AvatarFallback>{user.name[0]}</AvatarFallback>
+            <AvatarImage src={post.authorAvatar} />
+            <AvatarFallback>{post.authorName?.[0] || 'У'}</AvatarFallback>
           </Avatar>
         </Link>
         <div className="flex-1 space-y-3">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-[15px] hover:underline leading-none">{user.name}</span>
-              <span className="text-[14px] text-muted-foreground leading-none">{user.username}</span>
+              <span className="font-bold text-[15px] hover:underline leading-none">{post.authorName}</span>
+              <span className="text-[14px] text-muted-foreground leading-none">{post.authorHandle}</span>
               <span className="text-[14px] text-muted-foreground leading-none">· {timestamp}</span>
             </div>
             <button className="p-2 hover:bg-accent/20 rounded-full text-muted-foreground transition-colors">
@@ -50,12 +92,12 @@ export const PostCard = ({ id, user, content, timestamp, image, stats }: PostCar
             </button>
           </div>
           
-          <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{content}</p>
+          <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{post.text}</p>
           
-          {image && (
+          {post.imageUrl && (
             <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video">
               <Image 
-                src={image} 
+                src={post.imageUrl} 
                 alt="Post content" 
                 fill 
                 className="object-cover transition-transform duration-500 group-hover/card:scale-[1.01]" 
@@ -69,16 +111,16 @@ export const PostCard = ({ id, user, content, timestamp, image, stats }: PostCar
               <div className="p-2 rounded-full group-hover/action:bg-primary/10">
                 <MessageCircle size={19} />
               </div>
-              <span className="text-sm">{stats.replies}</span>
+              <span className="text-sm">{post.replyCount || 0}</span>
             </button>
             <button className="flex items-center gap-2 group/action text-muted-foreground hover:text-green-500 transition-colors">
               <div className="p-2 rounded-full group-hover/action:bg-green-500/10">
                 <Repeat2 size={19} />
               </div>
-              <span className="text-sm">{stats.reposts}</span>
+              <span className="text-sm">{post.repostCount || 0}</span>
             </button>
             <button 
-              onClick={(e) => { e.stopPropagation(); setIsLiked(!isLiked); }}
+              onClick={handleLike}
               className={cn(
                 "flex items-center gap-2 group/action transition-colors",
                 isLiked ? "text-red-500" : "text-muted-foreground hover:text-red-500"
@@ -87,11 +129,11 @@ export const PostCard = ({ id, user, content, timestamp, image, stats }: PostCar
               <div className={cn("p-2 rounded-full", isLiked ? "bg-red-500/10" : "group-hover/action:bg-red-500/10")}>
                 <Heart size={19} className={cn(isLiked && "fill-current")} />
               </div>
-              <span className="text-sm font-medium">{stats.likes + (isLiked ? 1 : 0)}</span>
+              <span className="text-sm font-medium">{post.likeCount || 0}</span>
             </button>
             <div className="flex items-center">
               <button 
-                onClick={(e) => { e.stopPropagation(); setIsBookmarked(!isBookmarked); }}
+                onClick={handleBookmark}
                 className={cn(
                   "p-2 rounded-full transition-colors",
                   isBookmarked ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-primary hover:bg-primary/10"

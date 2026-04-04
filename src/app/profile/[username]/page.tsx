@@ -2,43 +2,62 @@
 "use client"
 
 import { useParams } from 'next/navigation';
+import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, where, orderBy, doc } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { MapPin, Link as LinkIcon, Calendar, ArrowLeft } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Link from 'next/link';
 
 export default function ProfilePage() {
-  const params = useParams();
-  const username = params.username as string;
+  const { username: profileId } = useParams() as { username: string };
+  const { user: currentUser } = useUser();
+  const db = useFirestore();
 
-  const user = {
-    name: 'Алексей Рив',
-    username: `@${username}`,
-    bio: 'Продуктовый дизайнер и фанат минимализма. Строю Пульс — новый взгляд на микроблоги. ⚡️',
-    location: 'Москва',
-    website: 'pulse.app/alex',
-    joinedDate: 'Март 2024',
-    followers: 1205,
-    following: 432,
-    avatar: PlaceHolderImages[0]?.imageUrl,
-    cover: PlaceHolderImages[2]?.imageUrl,
+  // Пытаемся получить данные пользователя (в нашем MVP profileId может быть UID)
+  const userRef = useMemoFirebase(() => {
+    if (!db || !profileId) return null;
+    return doc(db, 'users', profileId);
+  }, [db, profileId]);
+
+  const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
+
+  // Запрос постов этого пользователя
+  const userPostsQuery = useMemoFirebase(() => {
+    if (!db || !profileId) return null;
+    return query(collection(db, 'posts'), where('authorId', '==', profileId), orderBy('createdAt', 'desc'));
+  }, [db, profileId]);
+
+  const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
+
+  const isOwnProfile = currentUser?.uid === profileId;
+
+  if (isProfileLoading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
+      </div>
+    );
+  }
+
+  // Если профиля нет в БД, используем дефолтные значения (для анонимов/новых юзеров)
+  const displayUser = profileData || {
+    displayName: profileId.startsWith('me') ? (currentUser?.displayName || 'Пользователь') : 'Неизвестный',
+    username: `@${profileId}`,
+    bio: 'Этот пользователь еще не заполнил информацию о себе.',
+    location: 'Земля',
+    website: 'pulse.app',
+    joinedDate: 'Недавно',
+    followers: 0,
+    following: 0,
+    avatarUrl: currentUser?.photoURL || '',
+    coverImageUrl: 'https://picsum.photos/seed/profile/800/200',
   };
-
-  const userPosts = [
-    {
-      id: 1,
-      user: { name: user.name, username: user.username, avatar: user.avatar },
-      content: 'Добро пожаловать в мой Пульс! Буду делиться здесь процессом разработки и мыслями о дизайне.',
-      timestamp: '1д',
-      stats: { likes: 45, replies: 3, reposts: 10 }
-    }
-  ];
 
   return (
     <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
@@ -52,55 +71,66 @@ export default function ProfilePage() {
             <ArrowLeft size={20} />
           </Link>
           <div>
-            <h1 className="text-xl font-black leading-tight">{user.name}</h1>
-            <p className="text-xs text-muted-foreground">142 поста</p>
+            <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
+            <p className="text-xs text-muted-foreground">{userPosts?.length || 0} поста</p>
           </div>
         </header>
 
         <div className="relative">
           <div className="h-48 w-full bg-muted relative overflow-hidden">
-            <img src={user.cover} alt="Cover" className="w-full h-full object-cover" />
+            <img 
+              src={displayUser.coverImageUrl} 
+              alt="Cover" 
+              className="w-full h-full object-cover" 
+              data-ai-hint="abstract landscape"
+            />
           </div>
           <div className="px-4">
             <div className="flex justify-between items-end -mt-16 mb-4">
               <Avatar className="w-32 h-32 border-4 border-background rounded-full shadow-xl">
-                <AvatarImage src={user.avatar} />
-                <AvatarFallback>У</AvatarFallback>
+                <AvatarImage src={displayUser.avatarUrl} />
+                <AvatarFallback>{displayUser.displayName?.[0] || 'У'}</AvatarFallback>
               </Avatar>
-              <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
-                Редактировать
-              </Button>
+              {isOwnProfile ? (
+                <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
+                  Редактировать
+                </Button>
+              ) : (
+                <Button className="rounded-full px-6 font-black bg-primary text-white hover:bg-primary/90">
+                  Читать
+                </Button>
+              )}
             </div>
             
             <div className="space-y-1">
-              <h2 className="text-2xl font-black">{user.name}</h2>
-              <p className="text-muted-foreground">{user.username}</p>
+              <h2 className="text-2xl font-black">{displayUser.displayName}</h2>
+              <p className="text-muted-foreground">{displayUser.username}</p>
             </div>
 
-            <p className="mt-4 text-[15px] leading-relaxed">{user.bio}</p>
+            <p className="mt-4 text-[15px] leading-relaxed">{displayUser.bio}</p>
 
             <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-1">
                 <MapPin size={16} />
-                <span>{user.location}</span>
+                <span>{displayUser.location}</span>
               </div>
               <div className="flex items-center gap-1">
                 <LinkIcon size={16} />
-                <a href="#" className="text-primary hover:underline">{user.website}</a>
+                <a href="#" className="text-primary hover:underline">{displayUser.website}</a>
               </div>
               <div className="flex items-center gap-1">
                 <Calendar size={16} />
-                <span>Регистрация: {user.joinedDate}</span>
+                <span>Регистрация: {displayUser.joinedDate}</span>
               </div>
             </div>
 
             <div className="flex gap-4 mt-4 pb-6">
               <div className="hover:underline cursor-pointer">
-                <span className="font-bold text-foreground">{user.following}</span>
+                <span className="font-bold text-foreground">{displayUser.following}</span>
                 <span className="text-muted-foreground ml-1">подписок</span>
               </div>
               <div className="hover:underline cursor-pointer">
-                <span className="font-bold text-foreground">{user.followers}</span>
+                <span className="font-bold text-foreground">{displayUser.followers}</span>
                 <span className="text-muted-foreground ml-1">подписчиков</span>
               </div>
             </div>
@@ -114,9 +144,17 @@ export default function ProfilePage() {
               <TabsTrigger value="likes" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Лайки</TabsTrigger>
             </TabsList>
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
-              {userPosts.map((post) => (
-                <PostCard key={post.id} {...post} />
-              ))}
+              {isPostsLoading ? (
+                <div className="p-8 text-center text-muted-foreground">Загрузка постов...</div>
+              ) : userPosts && userPosts.length > 0 ? (
+                userPosts.map((post) => (
+                  <PostCard key={post.id} post={post} />
+                ))
+              ) : (
+                <div className="p-12 text-center text-muted-foreground">
+                  Пользователь еще ничего не опубликовал.
+                </div>
+              )}
             </TabsContent>
           </Tabs>
         </div>

@@ -6,17 +6,46 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Image as ImageIcon, Smile, X } from 'lucide-react';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
 
 export const CreatePost = () => {
+  const { user } = useUser();
+  const db = useFirestore();
   const [content, setContent] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handlePost = () => {
-    setContent('');
-    setSelectedImage(null);
+  const handlePost = async () => {
+    if (!user || (!content.trim() && !selectedImage)) return;
+    
+    setIsSubmitting(true);
+    
+    const postData = {
+      authorId: user.uid,
+      authorName: user.displayName || user.email?.split('@')[0] || 'Аноним',
+      authorHandle: `@${user.email?.split('@')[0] || 'user'}`,
+      authorAvatar: user.photoURL || '',
+      text: content,
+      imageUrl: selectedImage || null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      likeCount: 0,
+      repostCount: 0,
+      replyCount: 0,
+    };
+
+    try {
+      await addDocumentNonBlocking(collection(db, 'posts'), postData);
+      setContent('');
+      setSelectedImage(null);
+    } catch (error) {
+      console.error("Error creating post:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const onImageClick = () => fileInputRef.current?.click();
@@ -34,14 +63,15 @@ export const CreatePost = () => {
     <div className="px-4 py-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
       <div className="flex gap-4">
         <Avatar className="w-12 h-12 border border-border/50">
-          <AvatarImage src={PlaceHolderImages[0]?.imageUrl} />
-          <AvatarFallback>Я</AvatarFallback>
+          <AvatarImage src={user?.photoURL || ''} />
+          <AvatarFallback>{user?.email?.[0].toUpperCase() || 'У'}</AvatarFallback>
         </Avatar>
         <div className="flex-1 space-y-4">
           <Textarea 
             placeholder="Что нового?" 
             value={content}
             onChange={(e) => setContent(e.target.value)}
+            disabled={isSubmitting}
             className="border-none shadow-none text-xl min-h-[60px] focus-visible:ring-0 p-0 placeholder:text-muted-foreground bg-transparent resize-none"
           />
           
@@ -61,12 +91,13 @@ export const CreatePost = () => {
             <div className="flex gap-2">
               <button 
                 onClick={onImageClick}
-                className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors"
+                disabled={isSubmitting}
+                className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50"
                 title="Добавить фото"
               >
                 <ImageIcon size={22} />
               </button>
-              <button className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors">
+              <button className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50">
                 <Smile size={22} />
               </button>
               <input 
@@ -78,11 +109,11 @@ export const CreatePost = () => {
               />
             </div>
             <Button 
-              disabled={!content.trim() && !selectedImage}
+              disabled={(!content.trim() && !selectedImage) || isSubmitting}
               onClick={handlePost}
-              className="rounded-full px-8 font-black bg-primary hover:bg-primary/90 text-white"
+              className="rounded-full px-8 font-black bg-primary hover:bg-primary/90 text-white transition-all active:scale-95"
             >
-              Пульс
+              {isSubmitting ? "..." : "Пульс"}
             </Button>
           </div>
         </div>
