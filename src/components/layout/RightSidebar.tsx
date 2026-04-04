@@ -1,11 +1,13 @@
 
 "use client"
 
+import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Search, TrendingUp, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, limit } from 'firebase/firestore';
@@ -14,23 +16,32 @@ export const RightSidebar = () => {
   const { user: currentUser } = useUser();
   const db = useFirestore();
 
+  const [tagsDisplayLimit, setTagsDisplayLimit] = useState(5);
+  const [usersDisplayLimit, setUsersDisplayLimit] = useState(3);
+
   const tagsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'tags'), limit(5));
+    return query(collection(db, 'tags'), limit(20));
   }, [db]);
   const { data: trendingTags, isLoading: isTagsLoading } = useCollection(tagsQuery);
 
   const usersQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'users'), limit(5));
+    return query(collection(db, 'users'), limit(20));
   }, [db]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection(usersQuery);
 
-  const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid).slice(0, 3) || [];
+  const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid) || [];
+
+  const visibleTags = trendingTags?.slice(0, tagsDisplayLimit) || [];
+  const visibleUsers = suggestedUsers.slice(0, usersDisplayLimit);
+
+  const hasMoreTags = (trendingTags?.length || 0) > tagsDisplayLimit;
+  const hasMoreUsers = suggestedUsers.length > usersDisplayLimit;
 
   return (
-    <aside className="hidden lg:flex flex-col gap-6 py-4 px-4 h-full sticky top-0 overflow-y-auto w-full">
-      <div className="relative group w-full">
+    <aside className="hidden lg:flex flex-col gap-6 py-4 px-4 h-screen sticky top-0 w-full overflow-hidden bg-background">
+      <div className="relative group w-full flex-shrink-0">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 transition-colors group-focus-within:text-primary" />
         <Input 
           placeholder="Поиск в Пульсе" 
@@ -38,75 +49,97 @@ export const RightSidebar = () => {
         />
       </div>
 
-      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full">
-        <CardHeader className="pb-3 px-5 pt-5">
-          <div className="flex items-center gap-2">
-            <TrendingUp size={20} className="text-primary" />
-            <CardTitle className="text-xl font-black">Тренды для вас</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isTagsLoading ? (
-            <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка трендов...</div>
-          ) : trendingTags && trendingTags.length > 0 ? (
-            trendingTags.map((t) => (
-              <div key={t.id} className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-                <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
-                <p className="font-bold text-primary">#{t.name || t.id}</p>
-                <p className="text-xs text-muted-foreground">{t.usageCount || 0} постов</p>
-              </div>
-            ))
-          ) : (
-            <div className="px-5 py-8 text-center text-muted-foreground text-sm">
-              Трендов пока нет
+      <div className="flex-1 flex flex-col gap-6 overflow-hidden">
+        <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full flex flex-col min-h-0 max-h-[48%]">
+          <CardHeader className="pb-3 px-5 pt-5 flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <TrendingUp size={20} className="text-primary" />
+              <CardTitle className="text-xl font-black">Тренды для вас</CardTitle>
             </div>
-          )}
-          {trendingTags && trendingTags.length > 0 && (
-            <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Показать больше</Button>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full">
-        <CardHeader className="pb-3 px-5 pt-5">
-          <div className="flex items-center gap-2">
-            <UserPlus size={20} className="text-primary" />
-            <CardTitle className="text-xl font-black">Кого читать</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isUsersLoading ? (
-            <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка рекомендаций...</div>
-          ) : suggestedUsers.length > 0 ? (
-            suggestedUsers.map((user) => (
-              <Link key={user.id} href={`/profile/${user.id}`}>
-                <div className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-                  <div className="flex gap-3 min-w-0">
-                    <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
-                      <AvatarImage src={user.avatarUrl} />
-                      <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0">
-                      <p className="font-bold text-sm leading-tight hover:underline truncate">{user.displayName}</p>
-                      <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+          </CardHeader>
+          <CardContent className="p-0 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1">
+              <div className="flex flex-col">
+                {isTagsLoading ? (
+                  <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка трендов...</div>
+                ) : visibleTags.length > 0 ? (
+                  visibleTags.map((t) => (
+                    <div key={t.id} className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                      <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
+                      <p className="font-bold text-primary">#{t.name || t.id}</p>
+                      <p className="text-xs text-muted-foreground">{t.usageCount || 0} постов</p>
                     </div>
+                  ))
+                ) : (
+                  <div className="px-5 py-8 text-center text-muted-foreground text-sm">
+                    Трендов пока нет
                   </div>
-                  <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90 flex-shrink-0">Читать</Button>
-                </div>
-              </Link>
-            ))
-          ) : (
-            <div className="px-5 py-8 text-center text-muted-foreground text-sm">
-              Нет рекомендаций
-            </div>
-          )}
-          {suggestedUsers.length > 0 && (
-            <Button variant="ghost" className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold">Все рекомендации</Button>
-          )}
-        </CardContent>
-      </Card>
+                )}
+              </div>
+            </ScrollArea>
+            {hasMoreTags && (
+              <Button 
+                variant="ghost" 
+                onClick={() => setTagsDisplayLimit(prev => Math.min(prev + 5, 20))}
+                className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold flex-shrink-0 border-t border-border/20"
+              >
+                Показать больше
+              </Button>
+            )}
+          </CardContent>
+        </Card>
 
-      <footer className="px-5 py-2 text-[12px] text-muted-foreground flex flex-wrap gap-x-4 gap-y-2 w-full">
+        <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full flex flex-col min-h-0 max-h-[48%]">
+          <CardHeader className="pb-3 px-5 pt-5 flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <UserPlus size={20} className="text-primary" />
+              <CardTitle className="text-xl font-black">Кого читать</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1">
+              <div className="flex flex-col">
+                {isUsersLoading ? (
+                  <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка рекомендаций...</div>
+                ) : visibleUsers.length > 0 ? (
+                  visibleUsers.map((user) => (
+                    <Link key={user.id} href={`/profile/${user.id}`}>
+                      <div className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                        <div className="flex gap-3 min-w-0">
+                          <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
+                            <AvatarImage src={user.avatarUrl} />
+                            <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="font-bold text-sm leading-tight hover:underline truncate">{user.displayName}</p>
+                            <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+                          </div>
+                        </div>
+                        <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90 flex-shrink-0">Читать</Button>
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <div className="px-5 py-8 text-center text-muted-foreground text-sm">
+                    Нет рекомендаций
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            {hasMoreUsers && (
+              <Button 
+                variant="ghost" 
+                onClick={() => setUsersDisplayLimit(prev => Math.min(prev + 5, 20))}
+                className="w-full justify-start rounded-none h-12 text-primary hover:bg-primary/5 font-bold flex-shrink-0 border-t border-border/20"
+              >
+                Все рекомендации
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <footer className="px-5 py-4 text-[12px] text-muted-foreground flex flex-wrap gap-x-4 gap-y-2 w-full flex-shrink-0 mt-auto">
         <Link href="#" className="hover:underline">Условия</Link>
         <Link href="#" className="hover:underline">Приватность</Link>
         <Link href="#" className="hover:underline">Куки</Link>
