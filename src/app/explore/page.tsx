@@ -35,9 +35,11 @@ export default function Explore() {
   ) || [];
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
-      <div className="hidden md:block w-20 lg:w-64">
-        <Navigation />
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground w-full">
+      <div className="hidden md:flex flex-1 justify-end">
+        <div className="w-20 lg:w-64 flex-shrink-0">
+          <Navigation />
+        </div>
       </div>
 
       <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
@@ -90,8 +92,10 @@ export default function Explore() {
         </div>
       </main>
 
-      <div className="hidden lg:block w-80">
-        <RightSidebar />
+      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
+        <div className="w-72 flex-shrink-0">
+          <RightSidebar />
+        </div>
       </div>
       <MobileNav />
     </div>

@@ -31,7 +31,7 @@ export const RightSidebar = () => {
   const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid).slice(0, 3) || [];
 
   return (
-    <aside className="hidden lg:flex flex-col gap-6 py-4 px-6 h-full sticky top-0 overflow-y-auto border-l border-border/50">
+    <aside className="hidden lg:flex flex-col gap-6 py-4 px-6 h-full sticky top-0 overflow-y-auto w-full">
       <div className="relative group">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 transition-colors group-focus-within:text-primary" />
         <Input 
