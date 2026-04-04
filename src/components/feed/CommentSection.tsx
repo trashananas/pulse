@@ -2,8 +2,8 @@
 "use client"
 
 import { useState } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, query, orderBy, serverTimestamp, doc, increment, updateDoc } from 'firebase/firestore';
+import { useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, orderBy, serverTimestamp, doc, increment } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -50,8 +50,8 @@ export const CommentSection = ({ postId }: CommentSectionProps) => {
     try {
       await addDocumentNonBlocking(collection(db, 'posts', postId, 'replies'), commentData);
       const postRef = doc(db, 'posts', postId);
-      // We don't await this, non-blocking
-      updateDoc(postRef, { replyCount: increment(1) });
+      // Используем неблокирующее обновление для счетчика
+      updateDocumentNonBlocking(postRef, { replyCount: increment(1) });
       setNewComment('');
     } catch (error) {
       console.error("Error adding comment:", error);
