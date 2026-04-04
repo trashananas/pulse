@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MessageCircle, Repeat2, Heart, Share, Bookmark, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -20,7 +19,8 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
-  if (!post) return null;
+  // Безопасная проверка входных данных
+  if (!post || !post.id) return null;
 
   const likeRef = useMemoFirebase(() => {
     if (!db || !user || !post?.id) return null;
@@ -42,13 +42,16 @@ export const PostCard = ({ post }: PostCardProps) => {
     e.stopPropagation();
     if (!db || !user || !post.id) return;
 
+    const postLikeRef = doc(db, 'posts', post.id, 'likes', user.uid);
+    const userLikeRef = doc(db, 'users', user.uid, 'liked_posts', post.id);
+
     if (isLiked) {
-      deleteDocumentNonBlocking(doc(db, 'posts', post.id, 'likes', user.uid));
-      deleteDocumentNonBlocking(doc(db, 'users', user.uid, 'liked_posts', post.id));
+      deleteDocumentNonBlocking(postLikeRef);
+      deleteDocumentNonBlocking(userLikeRef);
     } else {
       const likeData = { userId: user.uid, createdAt: serverTimestamp() };
-      setDocumentNonBlocking(doc(db, 'posts', post.id, 'likes', user.uid), likeData, { merge: true });
-      setDocumentNonBlocking(doc(db, 'users', user.uid, 'liked_posts', post.id), { createdAt: serverTimestamp() }, { merge: true });
+      setDocumentNonBlocking(postLikeRef, likeData, { merge: true });
+      setDocumentNonBlocking(userLikeRef, { createdAt: serverTimestamp() }, { merge: true });
     }
   };
 
@@ -56,10 +59,12 @@ export const PostCard = ({ post }: PostCardProps) => {
     e.stopPropagation();
     if (!db || !user || !post.id) return;
 
+    const userBookmarkRef = doc(db, 'users', user.uid, 'bookmarks', post.id);
+
     if (isBookmarked) {
-      deleteDocumentNonBlocking(doc(db, 'users', user.uid, 'bookmarks', post.id));
+      deleteDocumentNonBlocking(userBookmarkRef);
     } else {
-      setDocumentNonBlocking(doc(db, 'users', user.uid, 'bookmarks', post.id), {
+      setDocumentNonBlocking(userBookmarkRef, {
         userId: user.uid,
         postId: post.id,
         createdAt: serverTimestamp()
@@ -83,8 +88,8 @@ export const PostCard = ({ post }: PostCardProps) => {
         <div className="flex-1 space-y-3">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-[15px] hover:underline leading-none">{post.authorName}</span>
-              <span className="text-[14px] text-muted-foreground leading-none">{post.authorHandle}</span>
+              <span className="font-bold text-[15px] hover:underline leading-none">{post.authorName || 'Пользователь'}</span>
+              <span className="text-[14px] text-muted-foreground leading-none">{post.authorHandle || '@user'}</span>
               <span className="text-[14px] text-muted-foreground leading-none">· {timestamp}</span>
             </div>
             <button className="p-2 hover:bg-accent/20 rounded-full text-muted-foreground transition-colors">
