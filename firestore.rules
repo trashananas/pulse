@@ -3,22 +3,21 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Базовые функции проверки
-    function isAuthenticated() {
+    function signedIn() {
       return request.auth != null;
     }
     
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return signedIn() && request.auth.uid == userId;
     }
 
     // Профили пользователей
     match /users/{userId} {
       allow read: if true;
-      // Явно разрешаем создание, обновление и удаление владельцу
-      allow create, update, delete: if isOwner(userId);
+      // Разрешаем владельцу полную запись (создание, обновление, удаление)
+      allow write: if isOwner(userId);
       
       // Все подколлекции пользователя (лайки, репосты, закладки, уведомления) 
-      // доступны владельцу на запись, и всем на чтение (если нужно)
       match /{allSubcollections=**} {
         allow read: if true;
         allow write: if isOwner(userId);
@@ -27,22 +26,22 @@ service cloud.firestore {
       // Подписчики
       match /followers/{followerId} {
         allow read: if true;
-        allow write: if isAuthenticated();
+        allow write: if signedIn();
       }
     }
 
     // Посты
     match /posts/{postId} {
       allow read: if true;
-      allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.authorId == request.auth.uid;
       
       // Разрешаем автору менять всё, а остальным - только обновлять счетчики
-      allow update: if isAuthenticated() && (
+      allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
       );
       
-      allow delete: if isOwner(resource.data.authorId);
+      allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
       // Лайки и репосты к постам
       match /likes/{userId} { allow read: if true; allow write: if isOwner(userId); }
@@ -51,14 +50,14 @@ service cloud.firestore {
       // Комментарии (ответы)
       match /replies/{replyId} { 
         allow read: if true; 
-        allow create: if isAuthenticated();
+        allow create: if signedIn();
 
-        allow update: if isAuthenticated() && (
+        allow update: if signedIn() && (
           isOwner(resource.data.authorId) || 
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repliesCount', 'likeCount'])
         );
         
-        allow delete: if isOwner(resource.data.authorId);
+        allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
 
         // Лайки к комментариям
         match /likes/{userId} {
@@ -71,17 +70,17 @@ service cloud.firestore {
     // Теги
     match /tags/{tagId} {
       allow read: if true;
-      allow write: if isAuthenticated();
+      allow write: if signedIn();
     }
 
     // Диалоги
     match /conversations/{conversationId} {
-      allow read, write: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow read, write: if signedIn() && request.auth.uid in resource.data.participantIds;
       
       match /messages/{messageId} {
-        allow read, write: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+        allow read, write: if signedIn() && request.auth.uid in resource.data.participantIds;
       }
     }
   }
 }
-// Deployment ID: 2024-05-24-v3-explicit-user-rules
+// Deployment ID: 2024-05-24-v5-profile-fix-final
