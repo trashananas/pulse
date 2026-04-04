@@ -51,7 +51,7 @@ service cloud.firestore {
         allow read: if true; 
         allow create: if isAuthenticated();
 
-        // Аналогично для комментариев: автор меняет всё, остальные - счетчики
+        // Аналогично для комментариев: автор меняет всё, остальные - счетчики (repliesCount, likeCount)
         allow update: if isAuthenticated() && (
           isOwner(resource.data.authorId) || 
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repliesCount', 'likeCount'])
@@ -83,3 +83,4 @@ service cloud.firestore {
     }
   }
 }
+// Deployment ID: 2024-05-24-v2-fixed-counters
