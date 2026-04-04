@@ -20,7 +20,6 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
-  // Безопасное получение ID поста
   const postId = post?.id;
 
   const likeRef = useMemoFirebase(() => {
@@ -67,10 +66,12 @@ export const PostCard = ({ post }: PostCardProps) => {
     if (isBookmarked) {
       deleteDocumentNonBlocking(userBookmarkRef);
     } else {
+      // Сохраняем пост целиком в закладки для быстрого отображения без N+1 запросов
       setDocumentNonBlocking(userBookmarkRef, {
         userId: user.uid,
         postId: postId,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        postData: post // Денормализация для MVP
       }, { merge: true });
     }
   };
