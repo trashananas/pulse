@@ -1,3 +1,4 @@
+
 "use client"
 
 import Link from 'next/link';
@@ -19,9 +20,8 @@ export const Navigation = () => {
     router.push('/login');
   };
 
-  // Формируем ссылку на профиль на основе данных пользователя
-  const userHandle = user?.email ? user.email.split('@')[0] : 'me';
-  const profileHref = `/profile/${userHandle}`;
+  // Используем UID для ссылки на профиль, чтобы гарантировать корректный поиск в БД
+  const profileHref = user ? `/profile/${user.uid}` : '/login';
 
   const navItems = [
     { label: 'Главная', icon: Home, href: '/' },

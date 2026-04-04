@@ -5,15 +5,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { IconHome, IconSearch, IconBell, IconUser } from '../icons/CustomIcons';
+import { useUser } from '@/firebase';
 
 export const MobileNav = () => {
   const pathname = usePathname();
+  const { user } = useUser();
+
+  const profileHref = user ? `/profile/${user.uid}` : '/login';
 
   const navItems = [
     { icon: IconHome, href: '/' },
     { icon: IconSearch, href: '/explore' },
     { icon: IconBell, href: '/notifications' },
-    { icon: IconUser, href: '/profile' },
+    { icon: IconUser, href: profileHref },
   ];
 
   return (

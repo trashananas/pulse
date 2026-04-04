@@ -1,10 +1,11 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
      * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ
-     * FORCE DEPLOY TRIGGER: 2024-03-21_12-00_RETRY_POSTS_ACCESS
+     * FORCE DEPLOY TRIGGER: 2024-03-21_14-30_GLOBAL_READ_FIX
      */
 
     function isSignedIn() {
@@ -15,63 +16,30 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Правила для пользователей
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if isOwner(userId);
-
-      match /liked_posts/{postId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /reposted_posts/{postId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /following/{followingId} {
-        allow read: if true;
-        allow write: if isOwner(userId);
-      }
-      match /followers/{followerId} {
-        allow read: if true;
-        allow write: if isOwner(followerId);
-      }
-      match /bookmarks/{postId} {
-        allow read, write: if isOwner(userId);
-      }
-      match /notifications/{notificationId} {
-        allow read, update, delete: if isOwner(userId);
-        allow create: if isSignedIn();
-      }
-    }
-
-    // Правила для постов
+    // Разрешаем чтение всех основных коллекций всем для MVP
     match /posts/{postId} {
-      // Разрешаем чтение (get и list) всем пользователям
       allow read: if true;
-      
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      allow create: if isSignedIn();
       allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
-
-      match /replies/{replyId} {
-        allow read: if true;
-        allow create: if isSignedIn();
-        allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
-      }
 
       match /likes/{userId} {
         allow read: if true;
         allow write: if isOwner(userId);
       }
-
-      match /reposts/{userId} {
-        allow read: if true;
-        allow write: if isOwner(userId);
-      }
     }
 
-    match /conversations/{conversationId} {
-      allow read, write: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-      match /messages/{messageId} {
-        allow read, write: if isSignedIn();
+    match /users/{userId} {
+      allow read: if true;
+      allow write: if isOwner(userId);
+
+      match /notifications/{notificationId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /bookmarks/{postId} {
+        allow read, write: if isOwner(userId);
+      }
+      match /liked_posts/{postId} {
+        allow read, write: if isOwner(userId);
       }
     }
 
