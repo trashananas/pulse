@@ -45,7 +45,7 @@ export const Navigation = () => {
             <Link key={item.href} href={item.href}>
               <div className={cn(
                 "flex items-center gap-4 p-3 rounded-full transition-all duration-200 group",
-                isActive ? "bg-accent/20 text-primary font-bold" : "hover:bg-accent/10 text-muted-foreground hover:text-foreground"
+                isActive ? "bg-accent/40 text-primary font-bold" : "hover:bg-accent/10 text-muted-foreground hover:text-foreground"
               )}>
                 <item.icon size={26} className={cn("transition-transform group-hover:scale-110", isActive && "stroke-[2.5px]")} />
                 <span className="hidden lg:block text-lg">{item.label}</span>
