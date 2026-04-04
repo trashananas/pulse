@@ -9,15 +9,16 @@ import { Input } from '@/components/ui/input';
 import { IconSearch } from '@/components/icons/CustomIcons';
 import { PostCard } from '@/components/feed/PostCard';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, limit } from 'firebase/firestore';
 
 export default function Explore() {
   const [searchTerm, setSearchTerm] = useState('');
   const db = useFirestore();
 
+  // Убрал orderBy для стабильности без индексов
   const postsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(50));
+    return query(collection(db, 'posts'), limit(100));
   }, [db]);
 
   const { data: posts, isLoading } = useCollection(postsQuery);

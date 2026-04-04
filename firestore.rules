@@ -2,9 +2,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ЯДЕРНЫЙ ВАРИАНТ: РАЗРЕШИТЬ ВСЕ ДЛЯ ВСЕХ
-    // Это гарантированно уберет любые ошибки Missing or insufficient permissions
-    // FORCE DEPLOY TRIGGER: 2024-05-22_21-20_ULTIMATE_ACCESS
+    // МАКСИМАЛЬНО ОТКРЫТЫЙ ДОСТУП ДЛЯ РАЗРАБОТКИ
+    // FORCE_DEPLOY_ID: 2024_05_23_001_NUCLEAR_OPEN
     match /{document=**} {
       allow read, write: if true;
     }

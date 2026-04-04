@@ -4,7 +4,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, limit } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -23,13 +23,20 @@ export default function Home() {
     }
   }, [user, isUserLoading, router]);
 
-  // Запрос всех постов из коллекции posts, отсортированных по дате
+  // Убрал orderBy, чтобы избежать ошибок отсутствующих индексов в Firestore
   const postsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(50));
+    return query(collection(db, 'posts'), limit(50));
   }, [db]);
 
-  const { data: posts, isLoading: isPostsLoading } = useCollection(postsQuery);
+  const { data: postsData, isLoading: isPostsLoading } = useCollection(postsQuery);
+
+  // Сортировка на клиенте для стабильности
+  const posts = postsData ? [...postsData].sort((a, b) => {
+    const timeA = a.createdAt?.toMillis?.() || 0;
+    const timeB = b.createdAt?.toMillis?.() || 0;
+    return timeB - timeA;
+  }) : [];
 
   if (isUserLoading || !user) {
     return (
