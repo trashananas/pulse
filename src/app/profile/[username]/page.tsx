@@ -15,8 +15,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Link from 'next/link';
 
 export default function ProfilePage() {
-  const { username: profileId } = useParams() as { username: string };
-  const { user: currentUser } = useUser();
+  const params = useParams();
+  const profileId = params?.username as string;
+  const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
 
   // Пытаемся получить данные пользователя из коллекции users
@@ -37,7 +38,7 @@ export default function ProfilePage() {
 
   const isOwnProfile = currentUser?.uid === profileId;
 
-  if (isProfileLoading) {
+  if (isAuthLoading || (isProfileLoading && !profileData)) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
@@ -47,8 +48,8 @@ export default function ProfilePage() {
 
   // Данные для отображения: берем из БД или используем данные из Auth для текущего юзера
   const displayUser = {
-    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || 'Пользователь') : 'Пользователь'),
-    username: profileData?.username || `@user_${profileId.slice(0, 5)}`,
+    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Пользователь') : 'Пользователь'),
+    username: profileData?.username || `@user_${profileId?.slice(0, 5)}`,
     bio: profileData?.bio || 'Этот пользователь еще не заполнил информацию о себе.',
     location: profileData?.city || 'Земля',
     website: profileData?.website || 'pulse.app',
@@ -56,7 +57,7 @@ export default function ProfilePage() {
     followers: profileData?.followerCount || 0,
     following: profileData?.followingCount || 0,
     avatarUrl: profileData?.avatarUrl || (isOwnProfile ? currentUser?.photoURL : null) || '',
-    coverImageUrl: profileData?.coverImageUrl || 'https://picsum.photos/seed/profile/800/200',
+    coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
   return (
