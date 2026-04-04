@@ -29,37 +29,54 @@
 }
 
 @layer base {
-  html, body {
-    @apply overflow-x-hidden max-w-full;
+  html {
+    @apply overflow-x-hidden;
+    max-width: 100vw;
   }
+  
+  body {
+    @apply bg-background text-foreground font-body antialiased overflow-x-hidden;
+    max-width: 100vw;
+    width: 100%;
+  }
+
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground font-body antialiased;
-  }
 }
 
-/* Стилизация скроллбара */
+/* Скрываем горизонтальный скроллбар везде */
+::-webkit-scrollbar:horizontal {
+  height: 0px;
+  display: none;
+}
+
 ::-webkit-scrollbar {
   width: 5px;
-  height: 0px; /* Скрываем горизонтальный скроллбар в Webkit */
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   @apply bg-muted-foreground/20 rounded-full;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-muted-foreground/40;
 }
 
-/* Скрытие скроллбара для Firefox и других */
+/* Скрытие скроллбара для специальных контейнеров */
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* Гарантируем отсутствие горизонтального скролла для основных контейнеров */
+.max-w-7xl, .max-w-full {
+  max-width: 100vw !important;
 }
