@@ -2,13 +2,22 @@
 "use client"
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Home, Hash, Bell, Mail, Bookmark, User, Settings, PlusCircle } from 'lucide-react';
+import { Home, Hash, Bell, Mail, Bookmark, User, Settings, PlusCircle, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/firebase';
+import { signOut } from 'firebase/auth';
 
 export const Navigation = () => {
   const pathname = usePathname();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    await signOut(auth);
+    router.push('/login');
+  };
 
   const navItems = [
     { label: 'Главная', icon: Home, href: '/' },
@@ -43,11 +52,19 @@ export const Navigation = () => {
         })}
       </div>
 
-      <div className="mt-auto px-2">
+      <div className="mt-auto px-2 space-y-4">
         <Button className="w-full h-12 lg:h-14 rounded-full text-lg font-bold bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
           <PlusCircle className="lg:hidden" />
           <span className="hidden lg:block">Опубликовать</span>
         </Button>
+        
+        <button 
+          onClick={handleSignOut}
+          className="flex items-center gap-4 p-3 rounded-full w-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-all duration-200 group"
+        >
+          <LogOut size={26} className="group-hover:scale-110" />
+          <span className="hidden lg:block text-lg font-medium">Выход</span>
+        </button>
       </div>
     </nav>
   );

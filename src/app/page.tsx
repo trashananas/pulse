@@ -1,6 +1,9 @@
 
 "use client"
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -10,6 +13,15 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function Home() {
+  const { user, isUserLoading } = useUser();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, isUserLoading, router]);
+
   const mockPosts = [
     {
       id: 1,
@@ -33,20 +45,16 @@ export default function Home() {
       content: 'Почему мы выбрали глубокий черный? Потому что контент должен сиять. Используйте контрасты с умом. #Дизайн #UX #Пульс',
       timestamp: '5ч',
       stats: { likes: 342, replies: 48, reposts: 156 }
-    },
-    {
-      id: 3,
-      user: {
-        name: 'Тех Инсайдер',
-        username: '@tech_ru',
-        avatar: PlaceHolderImages[0]?.imageUrl,
-      },
-      content: 'Готовим крупное обновление системы уведомлений. Будет быстрее и точнее.',
-      timestamp: '8ч',
-      image: PlaceHolderImages[3]?.imageUrl,
-      stats: { likes: 56, replies: 5, reposts: 12 }
     }
   ];
+
+  if (isUserLoading || !user) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-primary animate-pulse text-2xl font-black">ПУЛЬС...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
