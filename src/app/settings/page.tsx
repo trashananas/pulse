@@ -148,7 +148,7 @@ export default function SettingsPage() {
             </div>
           </div>
         </div>
-      </div>
+      </main>
 
       <div className="hidden lg:flex flex-1 border-l border-border/50">
         <RightSidebar />
