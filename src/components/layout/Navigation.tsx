@@ -64,14 +64,16 @@ export const Navigation = () => {
             <span className="hidden lg:block text-sm font-bold uppercase tracking-tighter">Seed Data</span>
           </div>
         </Link>
+
+        <div className="mt-4 px-2">
+          <Button className="w-full h-12 lg:h-14 rounded-full text-lg font-black bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 transition-all active:scale-95">
+            <PlusCircle className="lg:hidden" />
+            <span className="hidden lg:block">Опубликовать</span>
+          </Button>
+        </div>
       </div>
 
-      <div className="mt-auto px-2 space-y-4">
-        <Button className="w-full h-12 lg:h-14 rounded-full text-lg font-black bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 transition-all active:scale-95">
-          <PlusCircle className="lg:hidden" />
-          <span className="hidden lg:block">Опубликовать</span>
-        </Button>
-        
+      <div className="mt-auto px-2">
         <button 
           onClick={handleSignOut}
           className="flex items-center gap-4 p-3 rounded-full w-full hover:bg-red-500/10 text-muted-foreground hover:text-red-500 transition-all duration-200 group"
