@@ -20,12 +20,12 @@ export default function BookmarksPage() {
   const { data: bookmarkedItems, isLoading } = useCollection(bookmarksQuery);
 
   return (
-    <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
-      <div className="hidden md:block w-20 lg:w-64 border-r">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+      <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-r w-full pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex flex-col justify-center">
           <h1 className="text-xl font-black">Закладки</h1>
           <p className="text-xs text-muted-foreground">@{user?.email?.split('@')[0]}</p>
@@ -36,7 +36,6 @@ export default function BookmarksPage() {
             <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка закладок...</div>
           ) : bookmarkedItems && bookmarkedItems.length > 0 ? (
             bookmarkedItems.map((item) => (
-              // Мы сохраняем данные поста прямо в документе закладки для удобства отображения
               <PostCard key={item.id} post={item.postData || item} />
             ))
           ) : (

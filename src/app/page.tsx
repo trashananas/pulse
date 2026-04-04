@@ -23,7 +23,6 @@ export default function Home() {
     }
   }, [user, isUserLoading, router]);
 
-  // Убрал orderBy, чтобы избежать ошибок отсутствующих индексов в Firestore
   const postsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'posts'), limit(50));
@@ -31,7 +30,6 @@ export default function Home() {
 
   const { data: postsData, isLoading: isPostsLoading } = useCollection(postsQuery);
 
-  // Сортировка на клиенте для стабильности
   const posts = postsData ? [...postsData].sort((a, b) => {
     const timeA = a.createdAt?.toMillis?.() || 0;
     const timeB = b.createdAt?.toMillis?.() || 0;
@@ -47,12 +45,12 @@ export default function Home() {
   }
 
   return (
-    <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
       <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50">
           <div className="px-4 h-14 flex items-center">
             <h1 className="text-xl font-black">Главная</h1>

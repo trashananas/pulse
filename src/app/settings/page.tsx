@@ -9,11 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useUser, useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { ChevronRight, User, Bell, Lock, Shield, HelpCircle } from 'lucide-react';
+import { ChevronRight, User, Bell, Lock, Shield } from 'lucide-react';
 
 export default function SettingsPage() {
   const { user } = useUser();
@@ -67,12 +66,12 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
-      <div className="hidden md:block w-20 lg:w-64 border-r">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+      <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-r w-full pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex items-center">
           <h1 className="text-xl font-black">Настройки</h1>
         </header>

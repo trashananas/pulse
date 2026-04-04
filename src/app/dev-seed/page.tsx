@@ -102,13 +102,11 @@ export default function DevSeedPage() {
     ];
 
     try {
-      // 1. Создаем пользователей
       for (const u of users) {
         const userRef = doc(db, 'users', u.id);
         setDocumentNonBlocking(userRef, { ...u, createdAt: new Date().toISOString() }, { merge: true });
       }
 
-      // 2. Создаем посты
       for (const p of posts) {
         const user = users.find(u => u.id === p.authorId);
         if (user) {
@@ -126,7 +124,6 @@ export default function DevSeedPage() {
         }
       }
 
-      // 3. Создаем теги
       for (const t of tags) {
         const tagRef = doc(db, 'tags', t.id);
         setDocumentNonBlocking(tagRef, { ...t, createdAt: new Date().toISOString() }, { merge: true });
@@ -149,16 +146,16 @@ export default function DevSeedPage() {
   };
 
   return (
-    <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
-      <div className="hidden md:block w-20 lg:w-64 border-r">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+      <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-r w-full p-8 flex flex-col items-center justify-center gap-8">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide p-8 flex flex-col items-center justify-center gap-8">
         <div className="text-center space-y-4">
           <h1 className="text-4xl font-black italic tracking-tighter text-primary">DEV SEEDING</h1>
           <p className="text-muted-foreground max-w-md">
-            Нажмите кнопку ниже, чтобы наполнить базу данных тестовыми пользователями, постами и тегами. Это поможет увидеть, как выглядит приложение с контентом.
+            Нажмите кнопку ниже, чтобы наполнить базу данных тестовыми пользователями, постами и тегами.
           </p>
         </div>
 
@@ -170,10 +167,6 @@ export default function DevSeedPage() {
         >
           {isSeeding ? "ЗАСЕИВАЮ..." : "ЗАСЕЯТЬ БАЗУ"}
         </Button>
-
-        <div className="text-xs text-muted-foreground bg-accent/20 p-4 rounded-lg">
-          Внимание: это создаст реальные документы в вашем Firestore. После завершения разработки эту страницу нужно удалить.
-        </div>
       </main>
     </div>
   );

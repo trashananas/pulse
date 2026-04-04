@@ -20,7 +20,6 @@ export default function ProfilePage() {
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
 
-  // Ссылка на документ пользователя
   const userRef = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return doc(db, 'users', profileId);
@@ -28,7 +27,6 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Запрос постов этого пользователя (убрал orderBy, чтобы не требовать индекс в MVP)
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', profileId));
@@ -46,7 +44,6 @@ export default function ProfilePage() {
     );
   }
 
-  // Данные для отображения: берем из БД или используем данные из Auth
   const displayUser = {
     displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0]) : 'Пользователь'),
     username: profileData?.username || `@${(profileData?.email || currentUser?.email)?.split('@')[0] || 'user'}`,
@@ -60,7 +57,6 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
-  // Сортировка постов на клиенте, чтобы не зависеть от индексов Firestore на этапе отладки
   const sortedPosts = userPosts ? [...userPosts].sort((a, b) => {
     const timeA = a.createdAt?.toMillis?.() || 0;
     const timeB = b.createdAt?.toMillis?.() || 0;
@@ -68,12 +64,12 @@ export default function ProfilePage() {
   }) : [];
 
   return (
-    <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
       <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full pb-20 md:pb-0">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
