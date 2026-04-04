@@ -14,15 +14,17 @@ service cloud.firestore {
     // Профили пользователей
     match /users/{userId} {
       allow read: if true;
-      allow write: if isOwner(userId);
+      // Явно разрешаем создание, обновление и удаление владельцу
+      allow create, update, delete: if isOwner(userId);
       
       // Все подколлекции пользователя (лайки, репосты, закладки, уведомления) 
-      // доступны только владельцу, кроме подписчиков
+      // доступны владельцу на запись, и всем на чтение (если нужно)
       match /{allSubcollections=**} {
-        allow read, write: if isOwner(userId);
+        allow read: if true;
+        allow write: if isOwner(userId);
       }
       
-      // Подписчики: читать может каждый, записывать только авторизованный
+      // Подписчики
       match /followers/{followerId} {
         allow read: if true;
         allow write: if isAuthenticated();
@@ -34,10 +36,10 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAuthenticated() && request.resource.data.authorId == request.auth.uid;
       
-      // Разрешаем автору менять всё, а остальным - только обновлять счетчики (лайки, репосты, ответы)
+      // Разрешаем автору менять всё, а остальным - только обновлять счетчики
       allow update: if isAuthenticated() && (
         isOwner(resource.data.authorId) || 
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'likeCount', 'repostCount'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
       );
       
       allow delete: if isOwner(resource.data.authorId);
@@ -51,7 +53,6 @@ service cloud.firestore {
         allow read: if true; 
         allow create: if isAuthenticated();
 
-        // Аналогично для комментариев: автор меняет всё, остальные - счетчики (repliesCount, likeCount)
         allow update: if isAuthenticated() && (
           isOwner(resource.data.authorId) || 
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repliesCount', 'likeCount'])
@@ -83,4 +84,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v2-fixed-counters
+// Deployment ID: 2024-05-24-v3-explicit-user-rules
