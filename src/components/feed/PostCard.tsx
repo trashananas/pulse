@@ -30,6 +30,14 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { data: likeDoc } = useDoc(likeRef);
   const isLiked = !!likeDoc;
 
+  const repostRef = useMemoFirebase(() => {
+    if (!db || !user || !postId) return null;
+    return doc(db, 'posts', postId, 'reposts', user.uid);
+  }, [db, user, postId]);
+
+  const { data: repostDoc } = useDoc(repostRef);
+  const isReposted = !!repostDoc;
+
   const bookmarkRef = useMemoFirebase(() => {
     if (!db || !user || !postId) return null;
     return doc(db, 'users', user.uid, 'bookmarks', postId);
@@ -51,7 +59,6 @@ export const PostCard = ({ post }: PostCardProps) => {
     if (isLiked) {
       deleteDocumentNonBlocking(postLikeRef);
       deleteDocumentNonBlocking(userLikeRef);
-      // Уменьшаем счетчик на 1
       updateDocumentNonBlocking(postRef, {
         likeCount: increment(-1)
       });
@@ -59,9 +66,36 @@ export const PostCard = ({ post }: PostCardProps) => {
       const likeData = { userId: user.uid, createdAt: serverTimestamp() };
       setDocumentNonBlocking(postLikeRef, likeData, { merge: true });
       setDocumentNonBlocking(userLikeRef, { createdAt: serverTimestamp() }, { merge: true });
-      // Увеличиваем счетчик на 1
       updateDocumentNonBlocking(postRef, {
         likeCount: increment(1)
+      });
+    }
+  };
+
+  const handleRepost = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!db || !user || !postId) return;
+
+    const postRef = doc(db, 'posts', postId);
+    const postRepostRef = doc(db, 'posts', postId, 'reposts', user.uid);
+    const userRepostRef = doc(db, 'users', user.uid, 'reposted_posts', postId);
+
+    if (isReposted) {
+      deleteDocumentNonBlocking(postRepostRef);
+      deleteDocumentNonBlocking(userRepostRef);
+      updateDocumentNonBlocking(postRef, {
+        repostCount: increment(-1)
+      });
+    } else {
+      const repostData = { 
+        userId: user.uid, 
+        postId: postId, 
+        createdAt: serverTimestamp() 
+      };
+      setDocumentNonBlocking(postRepostRef, repostData, { merge: true });
+      setDocumentNonBlocking(userRepostRef, { createdAt: serverTimestamp() }, { merge: true });
+      updateDocumentNonBlocking(postRef, {
+        repostCount: increment(1)
       });
     }
   };
@@ -129,11 +163,17 @@ export const PostCard = ({ post }: PostCardProps) => {
               </div>
               <span className="text-sm">{post.replyCount || 0}</span>
             </button>
-            <button className="flex items-center gap-2 group/action text-muted-foreground hover:text-green-500 transition-colors">
-              <div className="p-2 rounded-full group-hover/action:bg-green-500/10">
-                <Repeat2 size={19} />
+            <button 
+              onClick={handleRepost}
+              className={cn(
+                "flex items-center gap-2 group/action transition-colors",
+                isReposted ? "text-green-500" : "text-muted-foreground hover:text-green-500"
+              )}
+            >
+              <div className={cn("p-2 rounded-full", isReposted ? "bg-green-500/10" : "group-hover/action:bg-green-500/10")}>
+                <Repeat2 size={19} className={cn(isReposted && "stroke-[2.5px]")} />
               </div>
-              <span className="text-sm">{post.repostCount || 0}</span>
+              <span className="text-sm font-medium">{post.repostCount || 0}</span>
             </button>
             <button 
               onClick={handleLike}
