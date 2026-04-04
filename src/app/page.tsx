@@ -45,8 +45,8 @@ export default function Home() {
   }
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
-      <div className="hidden md:block w-20 lg:w-64">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-full mx-auto w-full">
+      <div className="hidden md:block w-20 lg:w-64 flex-shrink-0">
         <Navigation />
       </div>
 
@@ -97,7 +97,7 @@ export default function Home() {
         </header>
       </main>
 
-      <div className="hidden lg:block w-80">
+      <div className="hidden lg:block w-80 flex-shrink-0">
         <RightSidebar />
       </div>
 

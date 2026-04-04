@@ -29,6 +29,9 @@
 }
 
 @layer base {
+  html, body {
+    @apply overflow-x-hidden max-w-full;
+  }
   * {
     @apply border-border;
   }
@@ -40,6 +43,7 @@
 /* Стилизация скроллбара */
 ::-webkit-scrollbar {
   width: 5px;
+  height: 0px; /* Скрываем горизонтальный скроллбар в Webkit */
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -49,4 +53,13 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-muted-foreground/40;
+}
+
+/* Скрытие скроллбара для Firefox и других */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }
