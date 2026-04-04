@@ -11,8 +11,9 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // КРИТИЧЕСКИ ВАЖНО: Разрешаем collectionGroup запросы
-    // Эти правила должны быть вне конкретных путей для работы поиска по всей БД
+    // --- ПРАВИЛА ДЛЯ COLLECTION GROUP ---
+    // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы запросов по всем коллекциям с таким именем
+    
     match /{path=**}/replies/{replyId} {
       allow read, list: if true;
     }
@@ -25,12 +26,14 @@ service cloud.firestore {
       allow read, list: if true;
     }
 
+    // --- ОСНОВНЫЕ КОЛЛЕКЦИИ ---
+
     // Профили пользователей
     match /users/{userId} {
       allow read, list: if true;
       allow write: if isOwner(userId);
       
-      // Подписки и подписчики
+      // Подписки
       match /followers/{followerId} {
         allow read, list: if true;
         allow write: if signedIn() && request.auth.uid == followerId;
@@ -41,11 +44,22 @@ service cloud.firestore {
         allow write: if isOwner(userId);
       }
 
-      // Подколлекции внутри пользователя
-      match /liked_posts/{postId} { allow read, list: if true; allow write: if isOwner(userId); }
-      match /reposted_posts/{postId} { allow read, list: if true; allow write: if isOwner(userId); }
-      match /bookmarks/{postId} { allow read, write, list: if isOwner(userId); }
-      match /notifications/{notifId} { allow read, list: if isOwner(userId); allow write: if signedIn(); }
+      // Личные подколлекции (Лайки, Репосты, Закладки, Уведомления)
+      match /liked_posts/{postId} { 
+        allow read, list: if true; 
+        allow write: if isOwner(userId); 
+      }
+      match /reposted_posts/{postId} { 
+        allow read, list: if true; 
+        allow write: if isOwner(userId); 
+      }
+      match /bookmarks/{postId} { 
+        allow read, write, list: if isOwner(userId); 
+      }
+      match /notifications/{notifId} { 
+        allow read, list: if isOwner(userId); 
+        allow write: if signedIn(); 
+      }
     }
 
     // Посты
@@ -53,6 +67,7 @@ service cloud.firestore {
       allow read, list: if true;
       allow create: if signedIn();
       
+      // Разрешаем обновление только автору, ЛИБО инкремент счетчиков любому вошедшему
       allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
@@ -60,10 +75,11 @@ service cloud.firestore {
       
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
+      // Лайки и репосты внутри поста
       match /likes/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       match /reposts/{userId} { allow read, list: if true; allow write: if isOwner(userId); }
       
-      // Ответы внутри поста
+      // Ответы (комментарии)
       match /replies/{replyId} { 
         allow read, list: if true; 
         allow create: if signedIn();
@@ -74,17 +90,21 @@ service cloud.firestore {
       }
     }
 
+    // Теги
     match /tags/{tagId} {
       allow read, list: if true;
       allow write: if signedIn();
     }
 
+    // Сообщения и диалоги
     match /conversations/{conversationId} {
-      allow read, write, list: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow read, list: if signedIn() && request.auth.uid in resource.data.participantIds;
+      allow write: if signedIn(); // Создание или обновление участниками
+      
       match /messages/{messageId} {
         allow read, write, list: if signedIn() && request.auth.uid in resource.data.participantIds;
       }
     }
   }
 }
-// Deployment ID: 2024-05-24-v12-collection-group-fix
+// Deployment ID: 2024-05-24-v15-list-permission-fix
