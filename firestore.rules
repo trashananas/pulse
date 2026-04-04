@@ -4,7 +4,7 @@ service cloud.firestore {
 
     /**
      * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ
-     * FORCE DEPLOY TRIGGER: 2024-03-20_15-45_FIX_LIST_PERMISSIONS
+     * FORCE DEPLOY TRIGGER: 2024-03-21_12-00_RETRY_POSTS_ACCESS
      */
 
     function isSignedIn() {
@@ -45,8 +45,8 @@ service cloud.firestore {
 
     // Правила для постов
     match /posts/{postId} {
-      // Явно разрешаем получение отдельного документа и листинг всей коллекции
-      allow get, list: if true;
+      // Разрешаем чтение (get и list) всем пользователям
+      allow read: if true;
       
       allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
       allow update, delete: if isSignedIn() && resource.data.authorId == request.auth.uid;

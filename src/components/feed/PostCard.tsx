@@ -19,7 +19,7 @@ export const PostCard = ({ post }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   
-  // Максимально безопасная проверка входных данных
+  // Безопасное получение ID поста
   const postId = post?.id;
 
   const likeRef = useMemoFirebase(() => {
