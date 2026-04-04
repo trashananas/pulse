@@ -14,14 +14,12 @@ export const RightSidebar = () => {
   const { user: currentUser } = useUser();
   const db = useFirestore();
 
-  // Загрузка реальных тегов из коллекции tags
   const tagsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'tags'), limit(5));
   }, [db]);
   const { data: trendingTags, isLoading: isTagsLoading } = useCollection(tagsQuery);
 
-  // Загрузка реальных пользователей для рекомендаций (исключая текущего)
   const usersQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'users'), limit(5));
@@ -31,16 +29,16 @@ export const RightSidebar = () => {
   const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid).slice(0, 3) || [];
 
   return (
-    <aside className="hidden lg:flex flex-col gap-6 py-4 px-6 h-full sticky top-0 overflow-y-auto w-full">
-      <div className="relative group">
+    <aside className="hidden lg:flex flex-col gap-6 py-4 px-4 h-full sticky top-0 overflow-y-auto w-full">
+      <div className="relative group w-full">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 transition-colors group-focus-within:text-primary" />
         <Input 
           placeholder="Поиск в Пульсе" 
-          className="pl-12 h-11 bg-muted/30 border-none rounded-full focus-visible:ring-1 focus-visible:ring-primary/50"
+          className="pl-12 h-11 bg-muted/30 border-none rounded-full focus-visible:ring-1 focus-visible:ring-primary/50 w-full"
         />
       </div>
 
-      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden">
+      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full">
         <CardHeader className="pb-3 px-5 pt-5">
           <div className="flex items-center gap-2">
             <TrendingUp size={20} className="text-primary" />
@@ -69,7 +67,7 @@ export const RightSidebar = () => {
         </CardContent>
       </Card>
 
-      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden">
+      <Card className="bg-card/50 border-border/50 shadow-none rounded-3xl overflow-hidden w-full">
         <CardHeader className="pb-3 px-5 pt-5">
           <div className="flex items-center gap-2">
             <UserPlus size={20} className="text-primary" />
@@ -83,8 +81,8 @@ export const RightSidebar = () => {
             suggestedUsers.map((user) => (
               <Link key={user.id} href={`/profile/${user.id}`}>
                 <div className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-                  <div className="flex gap-3">
-                    <Avatar className="w-10 h-10 border border-border/50">
+                  <div className="flex gap-3 min-w-0">
+                    <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
                       <AvatarImage src={user.avatarUrl} />
                       <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
                     </Avatar>
@@ -93,7 +91,7 @@ export const RightSidebar = () => {
                       <p className="text-sm text-muted-foreground truncate">{user.username}</p>
                     </div>
                   </div>
-                  <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90">Читать</Button>
+                  <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90 flex-shrink-0">Читать</Button>
                 </div>
               </Link>
             ))
@@ -108,7 +106,7 @@ export const RightSidebar = () => {
         </CardContent>
       </Card>
 
-      <footer className="px-5 py-2 text-[12px] text-muted-foreground flex flex-wrap gap-x-4 gap-y-2">
+      <footer className="px-5 py-2 text-[12px] text-muted-foreground flex flex-wrap gap-x-4 gap-y-2 w-full">
         <Link href="#" className="hover:underline">Условия</Link>
         <Link href="#" className="hover:underline">Приватность</Link>
         <Link href="#" className="hover:underline">Куки</Link>

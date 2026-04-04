@@ -86,10 +86,8 @@ export default function MessagesPage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
-        <div className="w-72 flex-shrink-0">
-          <RightSidebar />
-        </div>
+      <div className="hidden lg:flex flex-1 border-l border-border/50">
+        <RightSidebar />
       </div>
       <MobileNav />
     </div>

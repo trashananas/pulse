@@ -63,7 +63,6 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
 
-  // Объединяем свои посты и репосты
   const combinedFeed = [
     ...(userPosts || []),
     ...(reposts?.map(r => ({ ...r.postData, isRepost: true, repostedAt: r.createdAt, repostId: r.id })) || [])
@@ -178,10 +177,8 @@ export default function ProfilePage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex flex-1">
-        <div className="w-80 flex-shrink-0">
-          <RightSidebar />
-        </div>
+      <div className="hidden lg:flex flex-1 border-l border-border/50">
+        <RightSidebar />
       </div>
 
       <MobileNav />

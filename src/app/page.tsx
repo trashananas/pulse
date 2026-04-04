@@ -99,10 +99,8 @@ export default function Home() {
         </header>
       </main>
 
-      <div className="hidden lg:flex flex-1 justify-end border-l border-border/50">
-        <div className="w-72 flex-shrink-0">
-          <RightSidebar />
-        </div>
+      <div className="hidden lg:flex flex-1 border-l border-border/50">
+        <RightSidebar />
       </div>
 
       <MobileNav />
