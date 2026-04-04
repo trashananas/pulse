@@ -1,4 +1,3 @@
-
 "use client"
 
 import Link from 'next/link';
@@ -6,12 +5,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Home, Hash, Bell, Mail, Bookmark, User, Settings, PlusCircle, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/firebase';
+import { useAuth, useUser } from '@/firebase';
 import { signOut } from 'firebase/auth';
 
 export const Navigation = () => {
   const pathname = usePathname();
   const auth = useAuth();
+  const { user } = useUser();
   const router = useRouter();
 
   const handleSignOut = async () => {
@@ -19,20 +19,24 @@ export const Navigation = () => {
     router.push('/login');
   };
 
+  // Формируем ссылку на профиль на основе данных пользователя
+  const userHandle = user?.email ? user.email.split('@')[0] : 'me';
+  const profileHref = `/profile/${userHandle}`;
+
   const navItems = [
     { label: 'Главная', icon: Home, href: '/' },
     { label: 'Поиск', icon: Hash, href: '/explore' },
     { label: 'Уведомления', icon: Bell, href: '/notifications' },
     { label: 'Сообщения', icon: Mail, href: '/messages' },
     { label: 'Закладки', icon: Bookmark, href: '/bookmarks' },
-    { label: 'Профиль', icon: User, href: '/profile/me' },
+    { label: 'Профиль', icon: User, href: profileHref },
     { label: 'Настройки', icon: Settings, href: '/settings' },
   ];
 
   return (
     <nav className="flex flex-col h-full py-4 px-2 lg:px-6 sticky top-0">
       <div className="mb-6 px-4">
-        <Link href="/" className="text-2xl font-black tracking-tighter text-primary">ПУЛЬС</Link>
+        <Link href="/" className="text-3xl font-black tracking-tighter text-primary italic">ПУЛЬС</Link>
       </div>
 
       <div className="space-y-1 flex-1">
@@ -53,7 +57,7 @@ export const Navigation = () => {
       </div>
 
       <div className="mt-auto px-2 space-y-4">
-        <Button className="w-full h-12 lg:h-14 rounded-full text-lg font-bold bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20">
+        <Button className="w-full h-12 lg:h-14 rounded-full text-lg font-black bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 transition-all active:scale-95">
           <PlusCircle className="lg:hidden" />
           <span className="hidden lg:block">Опубликовать</span>
         </Button>

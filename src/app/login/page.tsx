@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect } from 'react';
@@ -6,15 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useUser, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { toast } from '@/hooks/use-toast';
+import { useToast } from '@/hooks/use-toast';
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,18 +26,35 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
+  const getErrorMessage = (error: any) => {
+    const code = error?.code || '';
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return 'Неверный email или пароль. Попробуйте еще раз.';
+      case 'auth/email-already-in-use':
+        return 'Этот email уже зарегистрирован.';
+      case 'auth/weak-password':
+        return 'Пароль слишком простой (минимум 6 символов).';
+      case 'auth/invalid-email':
+        return 'Некорректный формат email.';
+      default:
+        return error?.message || 'Произошла ошибка при входе.';
+    }
+  };
+
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email || !password) return;
     setIsLoading(true);
     try {
-      initiateEmailSignIn(auth, email, password);
-      // Мы не ждем await, так как это non-blocking функция в нашем SDK.
-      // FirebaseProvider обработает состояние.
+      await initiateEmailSignIn(auth, email, password);
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Ошибка входа",
-        description: error.message
+        description: getErrorMessage(error)
       });
       setIsLoading(false);
     }
@@ -45,22 +62,32 @@ export default function LoginPage() {
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email || !password) return;
     setIsLoading(true);
     try {
-      initiateEmailSignUp(auth, email, password);
+      await initiateEmailSignUp(auth, email, password);
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Ошибка регистрации",
-        description: error.message
+        description: getErrorMessage(error)
       });
       setIsLoading(false);
     }
   };
 
-  const handleAnonymousSignIn = () => {
+  const handleAnonymousSignIn = async () => {
     setIsLoading(true);
-    initiateAnonymousSignIn(auth);
+    try {
+      await initiateAnonymousSignIn(auth);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: "Не удалось войти как гость."
+      });
+      setIsLoading(false);
+    }
   };
 
   if (isUserLoading) {
@@ -74,102 +101,102 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center p-4">
       <div className="mb-8 text-center">
-        <h1 className="text-5xl font-black tracking-tighter text-primary mb-2">ПУЛЬС</h1>
-        <p className="text-muted-foreground text-lg">Будь в ритме событий.</p>
+        <h1 className="text-6xl font-black tracking-tighter text-primary mb-2 italic">ПУЛЬС</h1>
+        <p className="text-muted-foreground text-lg font-medium">Будь в ритме событий.</p>
       </div>
 
-      <Card className="w-full max-w-[400px] bg-zinc-950 border-zinc-800 shadow-2xl rounded-3xl">
-        <CardContent className="pt-6">
+      <Card className="w-full max-w-[400px] bg-zinc-950 border-zinc-800 shadow-[0_0_50px_-12px_rgba(72,152,230,0.3)] rounded-3xl overflow-hidden">
+        <CardContent className="pt-8">
           <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 mb-6">
-              <TabsTrigger value="login" className="data-[state=active]:bg-zinc-800">Вход</TabsTrigger>
-              <TabsTrigger value="signup" className="data-[state=active]:bg-zinc-800">Регистрация</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 mb-8 p-1 rounded-2xl">
+              <TabsTrigger value="login" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Вход</TabsTrigger>
+              <TabsTrigger value="signup" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Регистрация</TabsTrigger>
             </TabsList>
             
-            <TabsContent value="login">
+            <TabsContent value="login" className="space-y-6">
               <form onSubmit={handleEmailSignIn} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
+                  <Label htmlFor="email" className="text-zinc-400 ml-1">Email</Label>
                   <Input 
                     id="email" 
                     type="email" 
                     placeholder="name@example.com" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="password">Пароль</Label>
+                  <Label htmlFor="password" className="text-zinc-400 ml-1">Пароль</Label>
                   <Input 
                     id="password" 
                     type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-bold h-11" disabled={isLoading}>
+                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
                   {isLoading ? "Загрузка..." : "Войти"}
                 </Button>
               </form>
             </TabsContent>
 
-            <TabsContent value="signup">
+            <TabsContent value="signup" className="space-y-6">
               <form onSubmit={handleEmailSignUp} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="signup-email">Email</Label>
+                  <Label htmlFor="signup-email" className="text-zinc-400 ml-1">Email</Label>
                   <Input 
                     id="signup-email" 
                     type="email" 
                     placeholder="name@example.com" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signup-password">Пароль</Label>
+                  <Label htmlFor="signup-password" className="text-zinc-400 ml-1">Пароль</Label>
                   <Input 
                     id="signup-password" 
                     type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
                 </div>
-                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-bold h-11" disabled={isLoading}>
+                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
                   {isLoading ? "Загрузка..." : "Создать аккаунт"}
                 </Button>
               </form>
             </TabsContent>
           </Tabs>
 
-          <div className="relative my-6">
+          <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t border-zinc-800" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-zinc-950 px-2 text-muted-foreground font-bold">Или</span>
+              <span className="bg-zinc-950 px-4 text-zinc-500 font-bold tracking-widest">Или</span>
             </div>
           </div>
 
           <Button 
             variant="outline" 
-            className="w-full border-zinc-800 hover:bg-zinc-900 text-foreground rounded-xl h-11"
+            className="w-full border-zinc-800 hover:bg-zinc-900 text-zinc-300 rounded-xl h-12 font-bold transition-all"
             onClick={handleAnonymousSignIn}
             disabled={isLoading}
           >
             Войти как гость
           </Button>
         </CardContent>
-        <CardFooter className="justify-center">
-          <p className="text-xs text-muted-foreground text-center px-6">
-            Нажимая кнопку, вы соглашаетесь с правилами использования сервиса Пульс.
+        <CardFooter className="pb-8 pt-4">
+          <p className="text-[11px] text-zinc-500 text-center w-full leading-relaxed px-4">
+            Входя в Пульс, вы принимаете Условия использования и Политику конфиденциальности.
           </p>
         </CardFooter>
       </Card>
