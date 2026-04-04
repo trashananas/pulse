@@ -2,25 +2,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    /**
-     * ПУЛЬС: ПРАВИЛА БЕЗОПАСНОСТИ (ПОЛНЫЙ ДОСТУП)
-     * ВНИМАНИЕ: Эти правила разрешают ЛЮБЫЕ действия ЛЮБЫМ пользователям.
-     * Предназначено ТОЛЬКО для этапа разработки и отладки.
-     * FORCE DEPLOY TRIGGER: 2024-05-22_20-45_FULL_ACCESS_RESET_FINAL
-     */
-
+    // ЯДЕРНЫЙ ВАРИАНТ: РАЗРЕШИТЬ ВСЕ ДЛЯ ВСЕХ
+    // Это гарантированно уберет любые ошибки Missing or insufficient permissions
+    // FORCE DEPLOY TRIGGER: 2024-05-22_21-20_ULTIMATE_ACCESS
     match /{document=**} {
-      allow read, write: if true;
-    }
-
-    // Явное разрешение для коллекции постов
-    match /posts/{postId} {
-      allow read, write: if true;
-    }
-
-    // Явное разрешение для коллекции пользователей
-    match /users/{userId} {
       allow read, write: if true;
     }
   }

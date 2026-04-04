@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, doc } from 'firebase/firestore';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -20,7 +20,7 @@ export default function ProfilePage() {
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
 
-  // Пытаемся получить данные пользователя из коллекции users
+  // Ссылка на документ пользователя
   const userRef = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return doc(db, 'users', profileId);
@@ -28,17 +28,17 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Запрос постов этого пользователя
+  // Запрос постов этого пользователя (убрал orderBy, чтобы не требовать индекс в MVP)
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
-    return query(collection(db, 'posts'), where('authorId', '==', profileId), orderBy('createdAt', 'desc'));
+    return query(collection(db, 'posts'), where('authorId', '==', profileId));
   }, [db, profileId]);
 
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
 
   const isOwnProfile = currentUser?.uid === profileId;
 
-  if (isAuthLoading || (isProfileLoading && !profileData)) {
+  if (isAuthLoading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
@@ -46,10 +46,10 @@ export default function ProfilePage() {
     );
   }
 
-  // Данные для отображения: берем из БД или используем данные из Auth для текущего юзера
+  // Данные для отображения: берем из БД или используем данные из Auth
   const displayUser = {
-    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0] || 'Пользователь') : 'Пользователь'),
-    username: profileData?.username || `@user_${profileId?.slice(0, 5)}`,
+    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0]) : 'Пользователь'),
+    username: profileData?.username || `@${(profileData?.email || currentUser?.email)?.split('@')[0] || 'user'}`,
     bio: profileData?.bio || 'Этот пользователь еще не заполнил информацию о себе.',
     location: profileData?.city || 'Земля',
     website: profileData?.website || 'pulse.app',
@@ -59,6 +59,13 @@ export default function ProfilePage() {
     avatarUrl: profileData?.avatarUrl || (isOwnProfile ? currentUser?.photoURL : null) || '',
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
   };
+
+  // Сортировка постов на клиенте, чтобы не зависеть от индексов Firestore на этапе отладки
+  const sortedPosts = userPosts ? [...userPosts].sort((a, b) => {
+    const timeA = a.createdAt?.toMillis?.() || 0;
+    const timeB = b.createdAt?.toMillis?.() || 0;
+    return timeB - timeA;
+  }) : [];
 
   return (
     <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
@@ -73,7 +80,7 @@ export default function ProfilePage() {
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{userPosts?.length || 0} поста</p>
+            <p className="text-xs text-muted-foreground">{sortedPosts.length} поста</p>
           </div>
         </header>
 
@@ -147,8 +154,8 @@ export default function ProfilePage() {
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
               {isPostsLoading ? (
                 <div className="p-8 text-center text-muted-foreground">Загрузка постов...</div>
-              ) : userPosts && userPosts.length > 0 ? (
-                userPosts.map((post) => (
+              ) : sortedPosts.length > 0 ? (
+                sortedPosts.map((post) => (
                   <PostCard key={post.id} post={post} />
                 ))
               ) : (

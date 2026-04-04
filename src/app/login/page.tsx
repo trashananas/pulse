@@ -1,18 +1,21 @@
+
 "use client"
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, useUser, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn } from '@/firebase';
+import { useAuth, useUser, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
+import { doc, serverTimestamp } from 'firebase/firestore';
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const db = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   
@@ -22,9 +25,19 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!isUserLoading && user) {
+      // При входе проверяем/создаем базовый профиль
+      const userRef = doc(db, 'users', user.uid);
+      setDocumentNonBlocking(userRef, {
+        id: user.uid,
+        email: user.email,
+        displayName: user.displayName || user.email?.split('@')[0],
+        username: `@${user.email?.split('@')[0]}`,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+
       router.push('/');
     }
-  }, [user, isUserLoading, router]);
+  }, [user, isUserLoading, router, db]);
 
   const getErrorMessage = (error: any) => {
     const code = error?.code || '';
@@ -93,7 +106,7 @@ export default function LoginPage() {
   if (isUserLoading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-primary animate-pulse text-2xl font-black">ПУЛЬС...</div>
+        <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
       </div>
     );
   }
@@ -121,7 +134,7 @@ export default function LoginPage() {
                     id="email" 
                     type="email" 
                     placeholder="name@example.com" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -132,7 +145,7 @@ export default function LoginPage() {
                   <Input 
                     id="password" 
                     type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -152,7 +165,7 @@ export default function LoginPage() {
                     id="signup-email" 
                     type="email" 
                     placeholder="name@example.com" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -163,7 +176,7 @@ export default function LoginPage() {
                   <Input 
                     id="signup-password" 
                     type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12"
+                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
