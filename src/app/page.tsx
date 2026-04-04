@@ -14,35 +14,35 @@ export default function Home() {
     {
       id: 1,
       user: {
-        name: 'Alex Riv',
-        username: '@alexriv',
+        name: 'Алексей Рив',
+        username: '@alex_riv',
         avatar: PlaceHolderImages[0]?.imageUrl,
       },
-      content: 'Minimalism is not subtraction for the sake of subtraction. Minimalism is subtraction for the sake of focus.',
-      timestamp: '2h',
+      content: 'Минимализм — это не просто отсутствие лишнего. Это фокус на самом важном. Пробую новый интерфейс Пульса, кажется, летит! 🚀',
+      timestamp: '2ч',
       image: PlaceHolderImages[2]?.imageUrl,
       stats: { likes: 124, replies: 12, reposts: 45 }
     },
     {
       id: 2,
       user: {
-        name: 'Design Pulse',
-        username: '@dpulse',
+        name: 'Дизайн Пульс',
+        username: '@pulse_design',
         avatar: PlaceHolderImages[1]?.imageUrl,
       },
-      content: 'Designing a monochrome app today. The constraints actually fuel creativity! #Design #UX',
-      timestamp: '5h',
+      content: 'Почему мы выбрали глубокий черный? Потому что контент должен сиять. Используйте контрасты с умом. #Дизайн #UX #Пульс',
+      timestamp: '5ч',
       stats: { likes: 342, replies: 48, reposts: 156 }
     },
     {
       id: 3,
       user: {
-        name: 'Tech Insider',
-        username: '@tinsider',
+        name: 'Тех Инсайдер',
+        username: '@tech_ru',
         avatar: PlaceHolderImages[0]?.imageUrl,
       },
-      content: 'New Pulse update dropping soon. Stay tuned for better real-time sync.',
-      timestamp: '8h',
+      content: 'Готовим крупное обновление системы уведомлений. Будет быстрее и точнее.',
+      timestamp: '8ч',
       image: PlaceHolderImages[3]?.imageUrl,
       stats: { likes: 56, replies: 5, reposts: 12 }
     }
@@ -50,21 +50,29 @@ export default function Home() {
 
   return (
     <div className="flex justify-center min-h-screen bg-background text-foreground max-w-7xl mx-auto">
-      {/* Left Navigation */}
-      <div className="hidden md:block w-20 lg:w-64 border-r">
+      <div className="hidden md:block w-20 lg:w-64">
         <Navigation />
       </div>
 
-      {/* Main Feed */}
-      <main className="flex-1 max-w-[600px] border-r w-full pb-20 md:pb-0">
-        <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b">
+      <main className="flex-1 max-w-[600px] border-l border-r border-border/50 w-full pb-20 md:pb-0">
+        <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50">
           <div className="px-4 h-14 flex items-center">
-            <h1 className="text-xl font-black">Home</h1>
+            <h1 className="text-xl font-black">Главная</h1>
           </div>
           <Tabs defaultValue="foryou" className="w-full">
-            <TabsList className="w-full rounded-none bg-transparent h-12 p-0 border-b">
-              <TabsTrigger value="foryou" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold">For you</TabsTrigger>
-              <TabsTrigger value="following" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold">Following</TabsTrigger>
+            <TabsList className="w-full rounded-none bg-transparent h-12 p-0 border-b border-border/30">
+              <TabsTrigger 
+                value="foryou" 
+                className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground"
+              >
+                Для вас
+              </TabsTrigger>
+              <TabsTrigger 
+                value="following" 
+                className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground"
+              >
+                Читаемые
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="foryou" className="mt-0">
               <CreatePost />
@@ -75,20 +83,19 @@ export default function Home() {
               </div>
             </TabsContent>
             <TabsContent value="following" className="mt-0">
-              <div className="p-8 text-center text-muted-foreground">
-                Follow some users to see their posts here!
+              <div className="p-12 text-center">
+                <p className="text-muted-foreground text-lg mb-4">Здесь пока пусто.</p>
+                <p className="text-sm text-muted-foreground">Подпишитесь на интересных людей, чтобы видеть их посты в этой ленте.</p>
               </div>
             </TabsContent>
           </Tabs>
         </header>
       </main>
 
-      {/* Right Sidebar */}
       <div className="hidden lg:block w-80">
         <RightSidebar />
       </div>
 
-      {/* Mobile Bottom Navigation */}
       <MobileNav />
     </div>
   );

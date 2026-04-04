@@ -5,7 +5,7 @@ import { useState, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { IconImage, IconPlus } from '../icons/CustomIcons';
+import { Image as ImageIcon, Smile, X } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import Image from 'next/image';
 
@@ -15,61 +15,59 @@ export const CreatePost = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handlePost = () => {
-    // Logic to save post to Firebase
     setContent('');
     setSelectedImage(null);
   };
 
-  const onImageClick = () => {
-    fileInputRef.current?.click();
-  };
+  const onImageClick = () => fileInputRef.current?.click();
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Create preview
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setSelectedImage(reader.result as string);
-      };
+      reader.onloadend = () => setSelectedImage(reader.result as string);
       reader.readAsDataURL(file);
     }
   };
 
   return (
-    <div className="px-4 py-4 border-b">
+    <div className="px-4 py-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
       <div className="flex gap-4">
-        <Avatar className="w-11 h-11 border border-border">
+        <Avatar className="w-12 h-12 border border-border/50">
           <AvatarImage src={PlaceHolderImages[0]?.imageUrl} />
-          <AvatarFallback>U</AvatarFallback>
+          <AvatarFallback>Я</AvatarFallback>
         </Avatar>
-        <div className="flex-1 space-y-3">
+        <div className="flex-1 space-y-4">
           <Textarea 
-            placeholder="What's happening?" 
+            placeholder="Что нового?" 
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="border-none shadow-none text-xl min-h-[50px] focus-visible:ring-0 p-0 placeholder:text-muted-foreground resize-none overflow-hidden"
+            className="border-none shadow-none text-xl min-h-[60px] focus-visible:ring-0 p-0 placeholder:text-muted-foreground bg-transparent resize-none"
           />
           
           {selectedImage && (
-            <div className="relative rounded-2xl overflow-hidden border aspect-video max-h-80 w-full group">
+            <div className="relative rounded-2xl overflow-hidden border border-border/50 aspect-video max-h-80 w-full group">
               <Image src={selectedImage} alt="Preview" fill className="object-cover" />
               <button 
                 onClick={() => setSelectedImage(null)}
-                className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-black/70 transition-colors"
+                className="absolute top-3 right-3 p-2 bg-black/60 text-white rounded-full hover:bg-black/80 transition-all"
               >
-                <IconPlus className="rotate-45 w-4 h-4" />
+                <X size={16} />
               </button>
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2 border-t mt-3">
-            <div className="flex gap-1">
+          <div className="flex items-center justify-between pt-4 border-t border-border/30">
+            <div className="flex gap-2">
               <button 
                 onClick={onImageClick}
-                className="p-2 text-primary hover:bg-accent rounded-full transition-colors"
+                className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors"
+                title="Добавить фото"
               >
-                <IconImage size={20} />
+                <ImageIcon size={22} />
+              </button>
+              <button className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors">
+                <Smile size={22} />
               </button>
               <input 
                 type="file" 
@@ -82,9 +80,9 @@ export const CreatePost = () => {
             <Button 
               disabled={!content.trim() && !selectedImage}
               onClick={handlePost}
-              className="rounded-full px-6 font-bold shadow-none"
+              className="rounded-full px-8 font-black bg-primary hover:bg-primary/90 text-white"
             >
-              Post
+              Пульс
             </Button>
           </div>
         </div>
