@@ -11,32 +11,28 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск) ---
-    // Эти правила ДОЛЖНЫ быть здесь, чтобы работали запросы collectionGroup
-    // Они позволяют искать документы во всех подколлекциях с этими именами
+    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск / list на корне) ---
+    // Эти правила необходимы для работы вкладок в профиле через collectionGroup
     
     match /{path=**}/replies/{replyId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
     }
     
     match /{path=**}/liked_posts/{postId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
     }
 
     match /{path=**}/reposted_posts/{postId} {
-      allow read, list: if true;
+      allow read, get, list: if true;
     }
 
     // --- 2. ОСНОВНЫЕ КОЛЛЕКЦИИ ---
 
     // Профили пользователей
     match /users/{userId} {
-      // Разрешаем чтение и получение списка профилей всем
       allow read, get, list: if true;
-      // Разрешаем владельцу создавать и обновлять свой профиль
       allow write: if isOwner(userId);
       
-      // Подписки (followers/following)
       match /followers/{followerId} {
         allow read, get, list: if true;
         allow write: if signedIn() && request.auth.uid == followerId;
@@ -47,7 +43,6 @@ service cloud.firestore {
         allow write: if isOwner(userId);
       }
 
-      // Личные списки в профиле
       match /liked_posts/{postId} { 
         allow read, get, list: if true; 
         allow write: if isOwner(userId); 
@@ -79,7 +74,6 @@ service cloud.firestore {
       
       allow delete: if isOwner(resource.data.authorId);
       
-      // Лайки и репосты внутри конкретного поста
       match /likes/{userId} { 
         allow read, get, list: if true; 
         allow write: if isOwner(userId); 
@@ -89,7 +83,6 @@ service cloud.firestore {
         allow write: if isOwner(userId); 
       }
       
-      // Ответы (комментарии) к посту
       match /replies/{replyId} { 
         allow read, get, list: if true; 
         allow create: if signedIn();
@@ -121,4 +114,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v25-final-group-query-fix
+// Deployment ID: 2024-05-24-v28-final-list-fix
