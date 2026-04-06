@@ -6,8 +6,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Image as ImageIcon, X } from 'lucide-react';
-import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { useUser, useFirestore, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp, doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -25,7 +25,6 @@ const COMMON_EMOJIS = [
   "💞", "💓", "💗", "💖", "🔥", "✨", "🌟", "🚀", "🎉", "💯"
 ];
 
-// Кастомная иконка смайлика с увеличенными точками и дугообразной улыбкой
 const IconSmiley = ({ size = 22 }: { size?: number }) => (
   <svg 
     width={size} 
@@ -38,10 +37,8 @@ const IconSmiley = ({ size = 22 }: { size?: number }) => (
     strokeLinejoin="round"
   >
     <circle cx="12" cy="12" r="10" />
-    {/* Увеличенные глаза-точки */}
     <circle cx="9" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
     <circle cx="15" cy="9.5" r="1.5" fill="currentColor" stroke="none" />
-    {/* Улыбка как дуга окружности */}
     <path d="M8 15 A 5 5 0 0 0 16 15" />
   </svg>
 );
@@ -49,6 +46,14 @@ const IconSmiley = ({ size = 22 }: { size?: number }) => (
 export const CreatePost = () => {
   const { user } = useUser();
   const db = useFirestore();
+  
+  const userProfileRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileRef);
+
   const [content, setContent] = useState('');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,9 +66,9 @@ export const CreatePost = () => {
     
     const postData = {
       authorId: user.uid,
-      authorName: user.displayName || user.email?.split('@')[0] || 'Аноним',
-      authorHandle: `@${user.email?.split('@')[0] || 'user'}`,
-      authorAvatar: user.photoURL || '',
+      authorName: profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Аноним',
+      authorHandle: profile?.username || `@${user.email?.split('@')[0] || 'user'}`,
+      authorAvatar: profile?.avatarUrl || user.photoURL || '',
       text: content,
       imageUrl: selectedImage || null,
       createdAt: serverTimestamp(),
@@ -99,12 +104,15 @@ export const CreatePost = () => {
     setContent(prev => prev + emoji);
   };
 
+  const avatarSrc = profile?.avatarUrl || user?.photoURL || '';
+  const initial = (profile?.displayName || user?.email)?.[0]?.toUpperCase() || 'У';
+
   return (
     <div className="px-4 py-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
       <div className="flex gap-4">
         <Avatar className="w-12 h-12 border border-border/50">
-          <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || 'User'} />
-          <AvatarFallback>{user?.email?.[0].toUpperCase() || 'У'}</AvatarFallback>
+          <AvatarImage src={avatarSrc} alt={profile?.displayName || 'User'} />
+          <AvatarFallback>{initial}</AvatarFallback>
         </Avatar>
         <div className="flex-1 space-y-4">
           <Textarea 
