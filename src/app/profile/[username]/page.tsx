@@ -2,6 +2,7 @@
 "use client"
 
 import { useParams } from 'next/navigation';
+import { useState } from 'react';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, orderBy, serverTimestamp, increment, limit } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
@@ -10,9 +11,42 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { MapPin, Link as LinkIcon, Calendar, ArrowLeft } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
+
+/**
+ * Компонент для отображения пользователя в списке (подписчики/подписки)
+ */
+const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => void }) => {
+  const db = useFirestore();
+  const userRef = useMemoFirebase(() => doc(db, 'users', userId), [db, userId]);
+  const { data: profile, isLoading } = useDoc(userRef);
+
+  if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
+  if (!profile) return null;
+
+  return (
+    <Link 
+      href={`/profile/${profile.username || profile.id}`} 
+      onClick={onClose}
+      className="flex items-center justify-between p-3 hover:bg-accent/20 rounded-xl transition-colors mb-1"
+    >
+      <div className="flex items-center gap-3 overflow-hidden">
+        <Avatar className="w-10 h-10 border border-border/50">
+          <AvatarImage src={profile.avatarUrl} />
+          <AvatarFallback>{profile.displayName?.[0] || 'У'}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="font-bold text-sm truncate">{profile.displayName}</p>
+          <p className="text-xs text-muted-foreground truncate">{profile.username || `@${profile.id}`}</p>
+        </div>
+      </div>
+      <Button size="sm" variant="outline" className="rounded-full h-8 text-xs font-bold">Профиль</Button>
+    </Link>
+  );
+};
 
 export default function ProfilePage() {
   const params = useParams();
@@ -22,15 +56,16 @@ export default function ProfilePage() {
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
 
-  // 1. Если передан хэндл (@tag), ищем пользователя по полю username
+  const [isFollowersOpen, setIsFollowersOpen] = useState(false);
+  const [isFollowingOpen, setIsFollowingOpen] = useState(false);
+
+  // 1. Поиск по хэндлу или ID
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !isHandle) return null;
     return query(collection(db, 'users'), where('username', '==', rawParam), limit(1));
   }, [db, rawParam, isHandle]);
 
   const { data: usersByHandle, isLoading: isSearchingHandle } = useCollection(usernameQuery);
-  
-  // Определяем реальный ID пользователя (либо из URL, либо из результата поиска по хэндлу)
   const resolvedProfileId = isHandle ? usersByHandle?.[0]?.id : rawParam;
 
   const userRef = useMemoFirebase(() => {
@@ -40,7 +75,21 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Состояние подписки
+  // Списки подписчиков и подписок
+  const followersQuery = useMemoFirebase(() => {
+    if (!db || !resolvedProfileId) return null;
+    return query(collection(db, 'users', resolvedProfileId, 'followers'), limit(100));
+  }, [db, resolvedProfileId]);
+
+  const followingListQuery = useMemoFirebase(() => {
+    if (!db || !resolvedProfileId) return null;
+    return query(collection(db, 'users', resolvedProfileId, 'following'), limit(100));
+  }, [db, resolvedProfileId]);
+
+  const { data: followersList } = useCollection(followersQuery);
+  const { data: followingList } = useCollection(followingListQuery);
+
+  // Состояние подписки текущего пользователя
   const followRef = useMemoFirebase(() => {
     if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return null;
     return doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
@@ -71,35 +120,23 @@ export default function ProfilePage() {
     }
   };
 
-  // 1. Посты и репосты
+  // Посты
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
-    return query(
-      collection(db, 'posts'), 
-      where('authorId', '==', resolvedProfileId),
-      limit(50)
-    );
+    return query(collection(db, 'posts'), where('authorId', '==', resolvedProfileId), limit(50));
   }, [db, resolvedProfileId]);
 
   const repostsQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
-    return query(
-      collection(db, 'users', resolvedProfileId, 'reposted_posts'),
-      limit(50)
-    );
+    return query(collection(db, 'users', resolvedProfileId, 'reposted_posts'), limit(50));
   }, [db, resolvedProfileId]);
 
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
   const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
 
-  // 2. Лайки
   const likesQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
-    return query(
-      collection(db, 'users', resolvedProfileId, 'liked_posts'), 
-      orderBy('createdAt', 'desc'),
-      limit(50)
-    );
+    return query(collection(db, 'users', resolvedProfileId, 'liked_posts'), orderBy('createdAt', 'desc'), limit(50));
   }, [db, resolvedProfileId]);
   const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
@@ -118,16 +155,14 @@ export default function ProfilePage() {
       <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4">
         <h1 className="text-4xl font-black italic mb-4">404</h1>
         <p className="text-muted-foreground mb-8">Пользователь не найден</p>
-        <Link href="/">
-          <Button className="rounded-full px-8">На главную</Button>
-        </Link>
+        <Link href="/"><Button className="rounded-full px-8">На главную</Button></Link>
       </div>
     );
   }
 
   const displayUser = {
     displayName: profileData?.displayName || 'Пользователь',
-    username: profileData?.username || `@${profileData?.email?.split('@')[0] || 'user'}`,
+    username: profileData?.username || `@${profileData?.id || 'user'}`,
     bio: profileData?.bio || '',
     location: profileData?.city || '',
     website: profileData?.website || '',
@@ -148,12 +183,7 @@ export default function ProfilePage() {
 
   const combinedFeed = [
     ...(userPosts || []).map(p => ({ ...p, isDirectPost: true })),
-    ...(reposts?.map(r => ({ 
-      ...(r.postData || {}), 
-      isRepost: true, 
-      repostedAt: r.createdAt, 
-      repostId: r.id 
-    })) || [])
+    ...(reposts?.map(r => ({ ...(r.postData || {}), isRepost: true, repostedAt: r.createdAt, repostId: r.id })) || [])
   ].sort((a, b) => {
     const timeA = a.isRepost ? getTime(a.repostedAt) : getTime(a.createdAt);
     const timeB = b.isRepost ? getTime(b.repostedAt) : getTime(b.createdAt);
@@ -181,12 +211,7 @@ export default function ProfilePage() {
 
         <div className="relative">
           <div className="h-48 w-full bg-muted relative overflow-hidden">
-            <img 
-              src={displayUser.coverImageUrl} 
-              alt="Cover" 
-              className="w-full h-full object-cover" 
-              data-ai-hint="minimal background"
-            />
+            <img src={displayUser.coverImageUrl} alt="Cover" className="w-full h-full object-cover" data-ai-hint="minimal background" />
           </div>
           <div className="px-4">
             <div className="flex justify-between items-end -mt-16 mb-4">
@@ -196,9 +221,7 @@ export default function ProfilePage() {
               </Avatar>
               {isOwnProfile ? (
                 <Link href="/settings">
-                  <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">
-                    Редактировать
-                  </Button>
+                  <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">Редактировать</Button>
                 </Link>
               ) : (
                 <Button 
@@ -222,33 +245,68 @@ export default function ProfilePage() {
             {displayUser.bio && <p className="mt-4 text-[15px] leading-relaxed">{displayUser.bio}</p>}
 
             <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 text-sm text-muted-foreground">
-              {displayUser.location && (
-                <div className="flex items-center gap-1">
-                  <MapPin size={16} />
-                  <span>{displayUser.location}</span>
-                </div>
-              )}
+              {displayUser.location && <div className="flex items-center gap-1"><MapPin size={16} /><span>{displayUser.location}</span></div>}
               {displayUser.website && (
                 <div className="flex items-center gap-1">
                   <LinkIcon size={16} />
                   <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{displayUser.website}</a>
                 </div>
               )}
-              <div className="flex items-center gap-1">
-                <Calendar size={16} />
-                <span>Регистрация: {displayUser.joinedDate}</span>
-              </div>
+              <div className="flex items-center gap-1"><Calendar size={16} /><span>Регистрация: {displayUser.joinedDate}</span></div>
             </div>
 
             <div className="flex gap-4 mt-4 pb-6">
-              <div className="hover:underline cursor-pointer">
-                <span className="font-bold text-foreground">{displayUser.following}</span>
-                <span className="text-muted-foreground ml-1">подписок</span>
-              </div>
-              <div className="hover:underline cursor-pointer">
-                <span className="font-bold text-foreground">{displayUser.followers}</span>
-                <span className="text-muted-foreground ml-1">подписчиков</span>
-              </div>
+              <Dialog open={isFollowingOpen} onOpenChange={setIsFollowingOpen}>
+                <DialogTrigger asChild>
+                  <div className="hover:underline cursor-pointer">
+                    <span className="font-bold text-foreground">{displayUser.following}</span>
+                    <span className="text-muted-foreground ml-1">подписок</span>
+                  </div>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
+                  <DialogHeader>
+                    <DialogTitle className="text-xl font-black flex items-center gap-2">
+                      <Users size={20} className="text-primary" />
+                      Подписки
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
+                    {followingList && followingList.length > 0 ? (
+                      followingList.map(item => (
+                        <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowingOpen(false)} />
+                      ))
+                    ) : (
+                      <p className="text-center text-muted-foreground py-8">Никого нет в подписках</p>
+                    )}
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              <Dialog open={isFollowersOpen} onOpenChange={setIsFollowersOpen}>
+                <DialogTrigger asChild>
+                  <div className="hover:underline cursor-pointer">
+                    <span className="font-bold text-foreground">{displayUser.followers}</span>
+                    <span className="text-muted-foreground ml-1">подписчиков</span>
+                  </div>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
+                  <DialogHeader>
+                    <DialogTitle className="text-xl font-black flex items-center gap-2">
+                      <Users size={20} className="text-primary" />
+                      Подписчики
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
+                    {followersList && followersList.length > 0 ? (
+                      followersList.map(item => (
+                        <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowersOpen(false)} />
+                      ))
+                    ) : (
+                      <p className="text-center text-muted-foreground py-8">Пока нет подписчиков</p>
+                    )}
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
 
