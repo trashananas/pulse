@@ -30,13 +30,15 @@ export const RightSidebar = () => {
 
   // Получаем список подписок текущего пользователя для фильтрации
   const followingQuery = useMemoFirebase(() => {
-    if (!db || !currentUser) return null;
+    if (!db || !currentUser?.uid) return null;
     return query(collection(db, 'users', currentUser.uid, 'following'));
-  }, [db, currentUser]);
+  }, [db, currentUser?.uid]);
+  
   const { data: followingData } = useCollection(followingQuery);
 
   const followingIds = useMemo(() => {
-    return new Set(followingData?.map(f => f.id) || []);
+    if (!followingData) return new Set<string>();
+    return new Set(followingData.map(f => f.id));
   }, [followingData]);
 
   const usersQuery = useMemoFirebase(() => {
@@ -52,7 +54,7 @@ export const RightSidebar = () => {
       u.id !== currentUser?.uid && 
       !followingIds.has(u.id)
     );
-  }, [allUsers, currentUser, followingIds]);
+  }, [allUsers, currentUser?.uid, followingIds]);
 
   const visibleTags = trendingTags?.slice(0, tagsDisplayLimit) || [];
   const visibleUsers = suggestedUsers.slice(0, usersDisplayLimit);
@@ -63,7 +65,8 @@ export const RightSidebar = () => {
   const handleFollow = (e: React.MouseEvent, targetId: string) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!db || !currentUser || !targetId || currentUser.uid === targetId) return;
+    if (!db || !currentUser?.uid || !targetId || currentUser.uid === targetId) return;
+    if (followingIds.has(targetId)) return;
 
     const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', targetId);
     const targetFollowersRef = doc(db, 'users', targetId, 'followers', currentUser.uid);
@@ -77,7 +80,7 @@ export const RightSidebar = () => {
   };
 
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && searchValue.trim() && db && currentUser) {
+    if (e.key === 'Enter' && searchValue.trim() && db && currentUser?.uid) {
       const finalTerm = searchValue.trim().toLowerCase();
       const termId = finalTerm.replace(/\s+/g, '_');
 
