@@ -145,7 +145,7 @@ export default function SettingsPage() {
 
   const menuItems = [
     { icon: User, label: 'Ваша учетная запись', desc: 'Информация об аккаунте', href: `/profile/${user?.uid}` },
-    { icon: Lock, label: 'Безопасность', desc: 'Пароль и доступ', href: '#' },
+    { icon: Lock, label: 'Безопасность', desc: 'Пароль и доступ', href: '/settings/security' },
     { icon: Bell, label: 'Уведомления', desc: 'Настройка оповещений', href: '/notifications' },
     { icon: Shield, label: 'Конфиденциальность', desc: 'Кто видит ваши данные', href: '/settings/privacy' },
   ];
