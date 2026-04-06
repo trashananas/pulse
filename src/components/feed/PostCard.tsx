@@ -137,7 +137,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true, locale: ru })
     : 'только что';
 
-  // Парсинг текста для выделения хэштегов
+  // Парсинг текста для выделения хэштегов и упоминаний
   const renderText = (text: string) => {
     if (!text) return null;
     return text.split(/(\s+)/).map((part, i) => {
@@ -147,6 +147,19 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
           <Link 
             key={i} 
             href={`/explore?q=%23${tag}`} 
+            onClick={(e) => e.stopPropagation()}
+            className="text-primary hover:underline font-medium"
+          >
+            {part}
+          </Link>
+        );
+      }
+      if (part.startsWith('@')) {
+        const handle = part.slice(1).replace(/[.,!?;:]/g, '');
+        return (
+          <Link 
+            key={i} 
+            href={`/explore?q=${encodeURIComponent('@' + handle)}`} 
             onClick={(e) => e.stopPropagation()}
             className="text-primary hover:underline font-medium"
           >

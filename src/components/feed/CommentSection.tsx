@@ -2,7 +2,7 @@
 "use client"
 
 import { useState } from 'react';
-import { useUser, useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, orderBy, serverTimestamp, doc, increment } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,13 @@ export const CommentSection = ({ postId }: CommentSectionProps) => {
   const db = useFirestore();
   const [newComment, setNewComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileRef);
 
   const commentsQuery = useMemoFirebase(() => {
     if (!db || !postId) return null;
@@ -36,9 +43,9 @@ export const CommentSection = ({ postId }: CommentSectionProps) => {
     const commentData = {
       postId,
       authorId: user.uid,
-      authorName: user.displayName || user.email?.split('@')[0] || 'Аноним',
-      authorHandle: `@${user.email?.split('@')[0] || 'user'}`,
-      authorAvatar: user.photoURL || '',
+      authorName: profile?.displayName || user.displayName || user.email?.split('@')[0] || 'Аноним',
+      authorHandle: profile?.username || `@${user.email?.split('@')[0] || 'user'}`,
+      authorAvatar: profile?.avatarUrl || user.photoURL || '',
       text: newComment,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -50,7 +57,6 @@ export const CommentSection = ({ postId }: CommentSectionProps) => {
     try {
       await addDocumentNonBlocking(collection(db, 'posts', postId, 'replies'), commentData);
       const postRef = doc(db, 'posts', postId);
-      // Используем неблокирующее обновление для счетчика
       updateDocumentNonBlocking(postRef, { replyCount: increment(1) });
       setNewComment('');
     } catch (error) {
@@ -70,8 +76,8 @@ export const CommentSection = ({ postId }: CommentSectionProps) => {
         <div className="p-4 border-b border-border/30 bg-card/10">
           <div className="flex gap-4">
             <Avatar className="w-10 h-10">
-              <AvatarImage src={user.photoURL || ''} />
-              <AvatarFallback>{user.email?.[0].toUpperCase()}</AvatarFallback>
+              <AvatarImage src={profile?.avatarUrl || user.photoURL || ''} />
+              <AvatarFallback>{(profile?.displayName || user.email)?.[0]?.toUpperCase() || 'У'}</AvatarFallback>
             </Avatar>
             <div className="flex-1 space-y-3">
               <Textarea

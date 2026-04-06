@@ -38,6 +38,40 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
   const { data: likeDoc } = useDoc(likeRef);
   const isLiked = !!likeDoc;
 
+  // Парсинг текста для выделения хэштегов и упоминаний
+  const renderText = (text: string) => {
+    if (!text) return null;
+    return text.split(/(\s+)/).map((part, i) => {
+      if (part.startsWith('#')) {
+        const tag = part.slice(1).replace(/[.,!?;:]/g, '');
+        return (
+          <Link 
+            key={i} 
+            href={`/explore?q=%23${tag}`} 
+            onClick={(e) => e.stopPropagation()}
+            className="text-primary hover:underline font-medium"
+          >
+            {part}
+          </Link>
+        );
+      }
+      if (part.startsWith('@')) {
+        const handle = part.slice(1).replace(/[.,!?;:]/g, '');
+        return (
+          <Link 
+            key={i} 
+            href={`/explore?q=${encodeURIComponent('@' + handle)}`} 
+            onClick={(e) => e.stopPropagation()}
+            className="text-primary hover:underline font-medium"
+          >
+            {part}
+          </Link>
+        );
+      }
+      return part;
+    });
+  };
+
   const handleLike = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!db || !user || !commentId) return;
@@ -58,6 +92,8 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
     if (!user || !replyText.trim() || !db) return;
     setIsSubmitting(true);
 
+    // В реальном приложении здесь стоит также подтягивать актуальный профиль, 
+    // но для краткости используем пропсы если они есть
     const replyData = {
       postId,
       parentReplyId: commentId,
@@ -107,13 +143,15 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
         <Link href={`/profile/${comment.authorId}`}>
           <Avatar className="w-9 h-9 border border-border/50">
             <AvatarImage src={comment.authorAvatar} />
-            <AvatarFallback>{comment.authorName?.[0]}</AvatarFallback>
+            <AvatarFallback>{comment.authorName?.[0] || 'У'}</AvatarFallback>
           </Avatar>
         </Link>
         <div className="flex-1 space-y-1">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-sm hover:underline">{comment.authorName}</span>
+              <Link href={`/profile/${comment.authorId}`} className="font-bold text-sm hover:underline">
+                {comment.authorName}
+              </Link>
               <span className="text-xs text-muted-foreground">{comment.authorHandle}</span>
               <span className="text-xs text-muted-foreground">· {timestamp}</span>
             </div>
@@ -126,7 +164,9 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
               </button>
             )}
           </div>
-          <p className="text-sm leading-relaxed">{comment.text}</p>
+          <div className="text-sm leading-relaxed whitespace-pre-wrap">
+            {renderText(comment.text)}
+          </div>
           
           <div className="flex items-center gap-6 pt-2">
             <button 
