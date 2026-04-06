@@ -10,9 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { doc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { ChevronRight, User, Bell, Lock, Shield, Camera, Image as ImageIcon, ArrowLeft } from 'lucide-react';
+import { ChevronRight, User, Bell, Lock, Shield, Camera, Image as ImageIcon, ArrowLeft, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,6 +35,7 @@ export default function SettingsPage() {
 
   const [formData, setFormData] = useState({
     displayName: '',
+    username: '',
     bio: '',
     city: '',
     website: '',
@@ -42,10 +43,14 @@ export default function SettingsPage() {
     coverImageUrl: '',
   });
 
+  const [isUsernameAvailable, setIsUsernameAvailable] = useState<boolean | null>(null);
+  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
+
   useEffect(() => {
     if (profileData) {
       setFormData({
         displayName: profileData.displayName || '',
+        username: profileData.username || '',
         bio: profileData.bio || '',
         city: profileData.city || '',
         website: profileData.website || '',
@@ -54,6 +59,48 @@ export default function SettingsPage() {
       });
     }
   }, [profileData]);
+
+  // Проверка уникальности тега
+  useEffect(() => {
+    const checkUsername = async () => {
+      const trimmedUsername = formData.username.trim();
+      
+      // Не проверяем, если тег пустой или совпадает с текущим
+      if (!trimmedUsername || trimmedUsername === profileData?.username) {
+        setIsUsernameAvailable(null);
+        return;
+      }
+
+      // Тег должен начинаться с @ и быть длиннее 3 символов
+      if (!trimmedUsername.startsWith('@') || trimmedUsername.length < 3) {
+        setIsUsernameAvailable(false);
+        return;
+      }
+
+      setIsCheckingUsername(true);
+      try {
+        const q = query(collection(db, 'users'), where('username', '==', trimmedUsername));
+        const querySnapshot = await getDocs(q);
+        setIsUsernameAvailable(querySnapshot.empty);
+      } catch (error) {
+        console.error("Error checking username:", error);
+        setIsUsernameAvailable(null);
+      } finally {
+        setIsCheckingUsername(false);
+      }
+    };
+
+    const timer = setTimeout(checkUsername, 500);
+    return () => clearTimeout(timer);
+  }, [formData.username, db, profileData?.username]);
+
+  const handleUsernameChange = (val: string) => {
+    let formatted = val;
+    if (val && !val.startsWith('@')) formatted = '@' + val;
+    // Оставляем только допустимые символы
+    formatted = formatted.replace(/[^@a-zA-Z0-9_]/g, '');
+    setFormData({ ...formData, username: formatted.toLowerCase() });
+  };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
     const file = e.target.files?.[0];
@@ -73,6 +120,16 @@ export default function SettingsPage() {
 
   const handleSave = () => {
     if (!userRef || !user) return;
+    
+    // Если юзернейм был изменен и он не доступен, не сохраняем
+    if (formData.username !== profileData?.username && isUsernameAvailable === false) {
+      toast({
+        variant: "destructive",
+        title: "Ошибка",
+        description: "Этот тег уже занят или некорректен.",
+      });
+      return;
+    }
     
     setDocumentNonBlocking(userRef, {
       ...formData,
@@ -187,6 +244,35 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-2">
+                <Label className="text-muted-foreground">Тег пользователя (уникальный)</Label>
+                <div className="relative">
+                  <Input 
+                    value={formData.username}
+                    onChange={(e) => handleUsernameChange(e.target.value)}
+                    placeholder="@username"
+                    className={`bg-accent/20 border-none rounded-xl h-12 text-lg focus-visible:ring-primary pr-12 ${
+                      isUsernameAvailable === false && formData.username !== profileData?.username ? 'text-red-500' : ''
+                    }`}
+                  />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2">
+                    {isCheckingUsername ? (
+                      <Loader2 className="animate-spin text-muted-foreground" size={20} />
+                    ) : isUsernameAvailable === true ? (
+                      <CheckCircle2 className="text-green-500" size={20} />
+                    ) : isUsernameAvailable === false && formData.username !== profileData?.username ? (
+                      <AlertCircle className="text-red-500" size={20} />
+                    ) : null}
+                  </div>
+                </div>
+                {isUsernameAvailable === false && formData.username !== profileData?.username && (
+                  <p className="text-xs text-red-500 ml-1">Этот тег уже занят или слишком короткий.</p>
+                )}
+                {isUsernameAvailable === true && (
+                  <p className="text-xs text-green-500 ml-1">Тег доступен!</p>
+                )}
+              </div>
+
+              <div className="space-y-2">
                 <Label className="text-muted-foreground">О себе</Label>
                 <Textarea 
                   value={formData.bio}
@@ -219,6 +305,7 @@ export default function SettingsPage() {
 
               <Button 
                 onClick={handleSave}
+                disabled={isUsernameAvailable === false && formData.username !== profileData?.username}
                 className="w-full bg-primary hover:bg-primary/90 text-white font-black h-14 rounded-full text-xl mt-6 transition-all active:scale-95 shadow-lg shadow-primary/20"
               >
                 Сохранить изменения
