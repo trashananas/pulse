@@ -9,6 +9,21 @@ import { Image as ImageIcon, Smile, X } from 'lucide-react';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+
+const COMMON_EMOJIS = [
+  "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰", 
+  "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜", "🤪", "🤨", "🧐", "🤓", "😎", "🤩", "🥳", "😏", 
+  "😒", "😞", "😔", "😟", "😕", "🙁", "☹️", "😣", "😖", "😫", "😩", "🥺", "😢", "😭", "😤", "😠", 
+  "😡", "🤬", "🤯", "😳", "🥵", "🥶", "😱", "😨", "😰", "😥", "😓", "🤗", "🤔", "🤭", "🤫", "🤥", 
+  "😶", "😐", "😑", "😬", "🙄", "😯", "😦", "😧", "😮", "😲", "🥱", "😴", "🤤", "😪", "😵", "🤐", 
+  "🥴", "🤢", "🤮", "🤧", "🤨", "🤫", "🤥", "🤡", "💩", "👻", "💀", "👽", "👾", "🤖", "🎃", "😺", 
+  "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾", "🤲", "👐", "🙌", "👏", "🤝", "👍", "👎", "👊", 
+  "✊", "🤛", "🤜", "🤞", "🤟", "🤘", "👌", "👈", "👉", "👆", "👇", "☝️", "✋", "🤚", "🖐", "🖖", 
+  "👋", "🤙", "💪", "🖕", "✍️", "🙏", "💍", "💄", "💋", "👄", "👅", "👂", "👃", "👣", "👁", "👀", 
+  "🧠", "🦴", "🦷", "🗣", "👤", "👥", "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "❣️", "💕", 
+  "💞", "💓", "💗", "💖", "🔥", "✨", "🌟", "🚀", "🎉", "💯"
+];
 
 export const CreatePost = () => {
   const { user } = useUser();
@@ -59,6 +74,10 @@ export const CreatePost = () => {
     }
   };
 
+  const addEmoji = (emoji: string) => {
+    setContent(prev => prev + emoji);
+  };
+
   return (
     <div className="px-4 py-6 border-b border-border/50 bg-card/30 backdrop-blur-sm">
       <div className="flex gap-4">
@@ -97,9 +116,32 @@ export const CreatePost = () => {
               >
                 <ImageIcon size={22} />
               </button>
-              <button className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50">
-                <Smile size={22} />
-              </button>
+              
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button 
+                    disabled={isSubmitting}
+                    className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50"
+                    title="Добавить смайлик"
+                  >
+                    <Smile size={22} />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" className="w-72 p-2 bg-zinc-900 border-zinc-800 rounded-2xl shadow-2xl">
+                  <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto scrollbar-hide">
+                    {COMMON_EMOJIS.map((emoji, index) => (
+                      <button
+                        key={index}
+                        onClick={() => addEmoji(emoji)}
+                        className="text-xl p-1.5 hover:bg-white/10 rounded-lg transition-colors flex items-center justify-center"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+
               <input 
                 type="file" 
                 hidden 
