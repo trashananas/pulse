@@ -47,14 +47,12 @@ export const RightSidebar = () => {
       const finalTerm = searchValue.trim().toLowerCase();
       const termId = finalTerm.replace(/\s+/g, '_');
 
-      // 1. Записываем в глобальные поиски
       setDocumentNonBlocking(doc(db, 'searches', termId), {
         term: finalTerm,
         usageCount: increment(1),
         lastSearchedAt: serverTimestamp()
       }, { merge: true });
 
-      // 2. Записываем в личную историю (используем стабильный ID для предотвращения дублей)
       const historyDocRef = doc(db, 'users', currentUser.uid, 'search_history', termId);
       setDocumentNonBlocking(historyDocRef, {
         term: finalTerm,
@@ -94,11 +92,13 @@ export const RightSidebar = () => {
                   <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка трендов...</div>
                 ) : visibleTags.length > 0 ? (
                   visibleTags.map((t) => (
-                    <div key={t.id} className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
-                      <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
-                      <p className="font-bold text-primary">#{t.name || t.id}</p>
-                      <p className="text-xs text-muted-foreground">{t.usageCount || 0} постов</p>
-                    </div>
+                    <Link key={t.id} href={`/explore?q=%23${t.name || t.id}`}>
+                      <div className="px-5 py-3 hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                        <p className="text-[13px] text-muted-foreground">Актуально сейчас</p>
+                        <p className="font-bold text-primary">#{t.name || t.id}</p>
+                        <p className="text-xs text-muted-foreground">{t.usageCount || 0} постов</p>
+                      </div>
+                    </Link>
                   ))
                 ) : (
                   <div className="px-5 py-8 text-center text-muted-foreground text-sm">

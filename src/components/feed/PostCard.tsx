@@ -129,8 +129,6 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   };
 
   const navigateToPost = () => {
-    // Если это не "настоящий" пост, а комментарий в ленте ответов, 
-    // всё равно пытаемся перейти к его родительскому посту
     const targetId = post.postId || postId;
     router.push(`/post/${targetId}`);
   };
@@ -138,6 +136,29 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   const timestamp = post.createdAt?.toDate 
     ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true, locale: ru })
     : 'только что';
+
+  // Парсинг текста для выделения хэштегов
+  const renderText = (text: string) => {
+    if (!text) return null;
+    return text.split(/(\s+)/).map((part, i) => {
+      if (part.startsWith('#')) {
+        const tag = part.slice(1).replace(/[.,!?;:]/g, '');
+        return (
+          <Link 
+            key={i} 
+            href={`/explore?q=%23${tag}`} 
+            onClick={(e) => e.stopPropagation()}
+            className="text-primary hover:underline font-medium"
+          >
+            {part}
+          </Link>
+        );
+      }
+      return part;
+    });
+  };
+
+  const authorProfileUrl = `/profile/${post.authorId}`;
 
   return (
     <article 
@@ -151,7 +172,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
         </div>
       )}
       <div className="flex gap-4">
-        <Link href={`/profile/${post.authorId}`} onClick={(e) => e.stopPropagation()}>
+        <Link href={authorProfileUrl} onClick={(e) => e.stopPropagation()}>
           <Avatar className="w-12 h-12 border border-border/50 hover:opacity-80 transition-opacity">
             <AvatarImage src={post.authorAvatar} alt={post.authorName} />
             <AvatarFallback>{post.authorName?.[0] || 'У'}</AvatarFallback>
@@ -160,8 +181,12 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
         <div className="flex-1 space-y-3">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-[15px] hover:underline leading-none">{post.authorName || 'Пользователь'}</span>
-              <span className="text-[14px] text-muted-foreground leading-none">{post.authorHandle || '@user'}</span>
+              <Link href={authorProfileUrl} onClick={(e) => e.stopPropagation()} className="font-bold text-[15px] hover:underline leading-none">
+                {post.authorName || 'Пользователь'}
+              </Link>
+              <Link href={authorProfileUrl} onClick={(e) => e.stopPropagation()} className="text-[14px] text-muted-foreground hover:text-foreground transition-colors leading-none">
+                {post.authorHandle || '@user'}
+              </Link>
               <span className="text-[14px] text-muted-foreground leading-none">· {timestamp}</span>
             </div>
             <button className="p-2 hover:bg-accent/20 rounded-full text-muted-foreground transition-colors" onClick={(e) => e.stopPropagation()}>
@@ -169,7 +194,9 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
             </button>
           </div>
           
-          <p className="text-[16px] leading-relaxed whitespace-pre-wrap">{post.text}</p>
+          <div className="text-[16px] leading-relaxed whitespace-pre-wrap">
+            {renderText(post.text)}
+          </div>
           
           {post.imageUrl && (
             <div className="relative mt-2 rounded-2xl overflow-hidden border border-border/50 bg-muted aspect-video w-full h-[300px]">
