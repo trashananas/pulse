@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { doc, serverTimestamp } from 'firebase/firestore';
+import { Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && user) {
@@ -142,14 +144,23 @@ export default function LoginPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="text-zinc-400 ml-1">Пароль</Label>
-                  <Input 
-                    id="password" 
-                    type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
+                  <div className="relative">
+                    <Input 
+                      id="password" 
+                      type={showPassword ? "text" : "password"} 
+                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
+                    >
+                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
+                  </div>
                 </div>
                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
                   {isLoading ? "Загрузка..." : "Войти"}
@@ -173,14 +184,23 @@ export default function LoginPage() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-password" className="text-zinc-400 ml-1">Пароль</Label>
-                  <Input 
-                    id="signup-password" 
-                    type="password" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
+                  <div className="relative">
+                    <Input 
+                      id="signup-password" 
+                      type={showPassword ? "text" : "password"} 
+                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
+                    >
+                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
+                  </div>
                 </div>
                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
                   {isLoading ? "Загрузка..." : "Создать аккаунт"}
