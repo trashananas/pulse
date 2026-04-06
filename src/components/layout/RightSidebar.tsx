@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { collection, query, limit, doc, serverTimestamp, increment } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 
@@ -47,17 +47,19 @@ export const RightSidebar = () => {
       const finalTerm = searchValue.trim();
       const termId = finalTerm.toLowerCase().replace(/\s+/g, '_');
 
-      // Записываем поиск
+      // 1. Записываем в глобальные поиски
       setDocumentNonBlocking(doc(db, 'searches', termId), {
         term: finalTerm,
         usageCount: increment(1),
         lastSearchedAt: serverTimestamp()
       }, { merge: true });
 
-      addDocumentNonBlocking(collection(db, 'users', currentUser.uid, 'search_history'), {
+      // 2. Записываем в личную историю (используем стабильный ID для предотвращения дублей)
+      const historyDocRef = doc(db, 'users', currentUser.uid, 'search_history', termId);
+      setDocumentNonBlocking(historyDocRef, {
         term: finalTerm,
         lastSearchedAt: serverTimestamp()
-      });
+      }, { merge: true });
 
       router.push(`/explore?q=${encodeURIComponent(finalTerm)}`);
       setSearchValue('');

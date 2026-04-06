@@ -9,7 +9,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Input } from '@/components/ui/input';
 import { IconSearch } from '@/components/icons/CustomIcons';
 import { PostCard } from '@/components/feed/PostCard';
-import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { collection, query, limit, orderBy, doc, serverTimestamp, increment, startAt, endAt } from 'firebase/firestore';
 import { Search as SearchIcon, History, TrendingUp, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -128,12 +128,12 @@ export default function Explore() {
       lastSearchedAt: serverTimestamp()
     }, { merge: true });
 
-    // 2. Записываем в личную историю
-    const historyRef = collection(db, 'users', user.uid, 'search_history');
-    addDocumentNonBlocking(historyRef, {
+    // 2. Записываем в личную историю (используем стабильный ID для предотвращения дублей)
+    const historyDocRef = doc(db, 'users', user.uid, 'search_history', termId);
+    setDocumentNonBlocking(historyDocRef, {
       term: finalTerm,
       lastSearchedAt: serverTimestamp()
-    });
+    }, { merge: true });
 
     setSearchTerm(finalTerm);
     setIsFocused(false);
