@@ -1,7 +1,6 @@
-
 "use client"
 
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, orderBy, serverTimestamp, increment, limit } from 'firebase/firestore';
@@ -11,7 +10,7 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock, MessageSquare } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -25,7 +24,6 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
-  // Формируем чистую ссылку для списка пользователей
   const profileUrl = profile.username ? `/profile/${profile.username.replace('@', '')}` : `/profile/${profile.id}`;
 
   return (
@@ -52,7 +50,7 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
 export default function ProfilePage() {
   const params = useParams();
   const rawParam = params?.username as string;
-  
+  const router = useRouter();
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
@@ -60,22 +58,18 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
-  // 1. Попытка найти пользователя по ID
   const userRefById = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return doc(db, 'users', rawParam);
   }, [db, rawParam]);
   const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
 
-  // 2. Попытка найти пользователя по хендлу (добавляем @ если нужно)
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
-    // В БД хендлы хранятся с @, поэтому ищем @rawParam
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
   }, [db, rawParam]);
   const { data: usersByHandle, isLoading: isHandleLoading } = useCollection(usernameQuery);
 
-  // Результирующий профиль: либо по ID, либо первый найденный по хендлу
   const profileData = profileById || usersByHandle?.[0];
   const resolvedProfileId = profileData?.id;
   const isProfileLoading = isIdLoading || isHandleLoading;
@@ -98,53 +92,13 @@ export default function ProfilePage() {
     return doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
   }, [db, currentUser, resolvedProfileId]);
 
-  const followedByRef = useMemoFirebase(() => {
-    if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return null;
-    return doc(db, 'users', resolvedProfileId, 'following', currentUser.uid);
-  }, [db, currentUser, resolvedProfileId]);
-
   const { data: followDoc } = useDoc(followRef);
-  const { data: followedByDoc } = useDoc(followedByRef);
-  
   const isFollowing = !!followDoc;
-  const isFollowedBy = !!followedByDoc;
-  const isMutual = isFollowing && isFollowedBy;
   const isOwnProfile = currentUser?.uid === resolvedProfileId;
-
-  const checkVisibility = (mode: string | undefined) => {
-    if (isOwnProfile || mode === 'everyone') return true;
-    if (mode === 'followers') return isFollowing;
-    if (mode === 'mutual') return isMutual;
-    return true;
-  };
-
-  const handleOpenFollowers = () => {
-    if (checkVisibility(profileData?.privacyFollowers)) {
-      setIsFollowersOpen(true);
-    } else {
-      toast({
-        title: "Доступ ограничен",
-        description: "Пользователь скрыл список подписчиков настройками приватности.",
-        variant: "destructive"
-      });
-    }
-  };
-
-  const handleOpenFollowing = () => {
-    if (checkVisibility(profileData?.privacyFollowing)) {
-      setIsFollowingOpen(true);
-    } else {
-      toast({
-        title: "Доступ ограничен",
-        description: "Пользователь скрыл список подписок настройками приватности.",
-        variant: "destructive"
-      });
-    }
-  };
 
   const handleFollow = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return;
+    if (!db || !currentUser || !resolvedProfileId || isOwnProfile) return;
 
     const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
     const targetFollowersRef = doc(db, 'users', resolvedProfileId, 'followers', currentUser.uid);
@@ -164,24 +118,34 @@ export default function ProfilePage() {
     }
   };
 
+  const handleStartMessage = () => {
+    if (!db || !currentUser || !resolvedProfileId || isOwnProfile) return;
+    
+    // Создаем детерминированный ID для диалога на основе UID пользователей
+    const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
+    const convRef = doc(db, 'conversations', conversationId);
+    
+    setDocumentNonBlocking(convRef, {
+      id: conversationId,
+      participantIds: [currentUser.uid, resolvedProfileId],
+      status: 'pending',
+      requestSenderId: currentUser.uid,
+      title: profileData?.displayName || 'Диалог',
+      avatarUrl: profileData?.avatarUrl || '',
+      createdAt: serverTimestamp(),
+      lastMessageText: '',
+      lastMessageTimestamp: serverTimestamp(),
+    }, { merge: true });
+
+    router.push(`/messages/${conversationId}`);
+  };
+
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', resolvedProfileId), limit(50));
   }, [db, resolvedProfileId]);
 
-  const repostsQuery = useMemoFirebase(() => {
-    if (!db || !resolvedProfileId) return null;
-    return query(collection(db, 'users', resolvedProfileId, 'reposted_posts'), limit(50));
-  }, [db, resolvedProfileId]);
-
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
-  const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
-
-  const likesQuery = useMemoFirebase(() => {
-    if (!db || !resolvedProfileId) return null;
-    return query(collection(db, 'users', resolvedProfileId, 'liked_posts'), orderBy('createdAt', 'desc'), limit(50));
-  }, [db, resolvedProfileId]);
-  const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
   if (isAuthLoading || isProfileLoading) {
     return (
@@ -214,25 +178,6 @@ export default function ProfilePage() {
     coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${resolvedProfileId}/800/200`,
   };
 
-  const getTime = (date: any) => {
-    if (!date) return 0;
-    if (typeof date.toMillis === 'function') return date.toMillis();
-    if (typeof date === 'string') return new Date(date).getTime();
-    if (date.toDate) return date.toDate().getTime();
-    return 0;
-  };
-
-  const combinedFeed = [
-    ...(userPosts || []).map(p => ({ ...p, isDirectPost: true })),
-    ...(reposts?.map(r => ({ ...(r.postData || {}), isRepost: true, repostedAt: r.createdAt, repostId: r.id })) || [])
-  ].sort((a, b) => {
-    const timeA = a.isRepost ? getTime(a.repostedAt) : getTime(a.createdAt);
-    const timeB = b.isRepost ? getTime(b.repostedAt) : getTime(b.createdAt);
-    return timeB - timeA;
-  });
-
-  const mediaFeed = combinedFeed.filter(p => p.imageUrl);
-
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
@@ -246,13 +191,13 @@ export default function ProfilePage() {
           </Link>
           <div>
             <h1 className="text-xl font-black leading-tight">{displayUser.displayName}</h1>
-            <p className="text-xs text-muted-foreground">{combinedFeed.length} записей</p>
+            <p className="text-xs text-muted-foreground">{(userPosts || []).length} записей</p>
           </div>
         </header>
 
         <div className="relative">
           <div className="h-48 w-full bg-muted relative overflow-hidden">
-            <img src={displayUser.coverImageUrl} alt="Cover" className="w-full h-full object-cover" data-ai-hint="minimal background" />
+            <img src={displayUser.coverImageUrl} alt="Cover" className="w-full h-full object-cover" />
           </div>
           <div className="px-4">
             <div className="flex justify-between items-end -mt-16 mb-4">
@@ -260,22 +205,33 @@ export default function ProfilePage() {
                 <AvatarImage src={displayUser.avatarUrl} />
                 <AvatarFallback className="text-4xl">{displayUser.displayName?.[0] || 'У'}</AvatarFallback>
               </Avatar>
-              {isOwnProfile ? (
-                <Link href="/settings">
-                  <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">Редактировать</Button>
-                </Link>
-              ) : (
-                <Button 
-                  onClick={handleFollow}
-                  className={`rounded-full px-6 font-black transition-colors ${
-                    isFollowing 
-                    ? "bg-transparent border border-zinc-700 text-white hover:bg-red-500/10 hover:text-red-500 hover:border-red-500" 
-                    : "bg-white text-black hover:bg-white/90"
-                  }`}
-                >
-                  {isFollowing ? "Отписаться" : "Читать"}
-                </Button>
-              )}
+              <div className="flex gap-2">
+                {!isOwnProfile && (
+                  <Button 
+                    variant="outline"
+                    onClick={handleStartMessage}
+                    className="rounded-full w-12 h-12 p-0 border-zinc-700 hover:bg-accent/20"
+                  >
+                    <MessageSquare size={20} />
+                  </Button>
+                )}
+                {isOwnProfile ? (
+                  <Link href="/settings">
+                    <Button className="rounded-full px-6 font-black bg-white text-black hover:bg-white/90">Редактировать</Button>
+                  </Link>
+                ) : (
+                  <Button 
+                    onClick={handleFollow}
+                    className={`rounded-full px-6 font-black transition-colors ${
+                      isFollowing 
+                      ? "bg-transparent border border-zinc-700 text-white hover:bg-red-500/10 hover:text-red-500 hover:border-red-500" 
+                      : "bg-white text-black hover:bg-white/90"
+                    }`}
+                  >
+                    {isFollowing ? "Отписаться" : "Читать"}
+                  </Button>
+                )}
+              </div>
             </div>
             
             <div className="space-y-1">
@@ -290,121 +246,69 @@ export default function ProfilePage() {
               {displayUser.website && (
                 <div className="flex items-center gap-1">
                   <LinkIcon size={16} />
-                  <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{displayUser.website}</a>
+                  <a href={displayUser.website.startsWith('http') ? displayUser.website : `https://${displayUser.website}`} target="_blank" className="text-primary hover:underline">{displayUser.website}</a>
                 </div>
               )}
               <div className="flex items-center gap-1"><Calendar size={16} /><span>Регистрация: {displayUser.joinedDate}</span></div>
             </div>
 
-            <div className="flex gap-4 mt-4 pb-6">
-              <div 
-                onClick={handleOpenFollowing} 
-                className="hover:underline cursor-pointer flex items-center gap-1"
-              >
+            <div className="flex gap-4 mt-4 pb-6 border-b border-border/30">
+              <div onClick={() => setIsFollowingOpen(true)} className="hover:underline cursor-pointer flex items-center gap-1">
                 <span className="font-bold text-foreground">{displayUser.following}</span>
                 <span className="text-muted-foreground">подписок</span>
-                {!checkVisibility(profileData?.privacyFollowing) && <Lock size={12} className="text-muted-foreground ml-1" />}
               </div>
-
-              <div 
-                onClick={handleOpenFollowers} 
-                className="hover:underline cursor-pointer flex items-center gap-1"
-              >
+              <div onClick={() => setIsFollowersOpen(true)} className="hover:underline cursor-pointer flex items-center gap-1">
                 <span className="font-bold text-foreground">{displayUser.followers}</span>
                 <span className="text-muted-foreground">подписчиков</span>
-                {!checkVisibility(profileData?.privacyFollowers) && <Lock size={12} className="text-muted-foreground ml-1" />}
               </div>
             </div>
           </div>
-
-          <Dialog open={isFollowingOpen} onOpenChange={setIsFollowingOpen}>
-            <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
-              <DialogHeader>
-                <DialogTitle className="text-xl font-black flex items-center gap-2">
-                  <Users size={20} className="text-primary" />
-                  Подписки
-                </DialogTitle>
-              </DialogHeader>
-              <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
-                {followingList && followingList.length > 0 ? (
-                  followingList.map(item => (
-                    <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowingOpen(false)} />
-                  ))
-                ) : (
-                  <p className="text-center text-muted-foreground py-8">Никого нет в подписках</p>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={isFollowersOpen} onOpenChange={setIsFollowersOpen}>
-            <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
-              <DialogHeader>
-                <DialogTitle className="text-xl font-black flex items-center gap-2">
-                  <Users size={20} className="text-primary" />
-                  Подписчики
-                </DialogTitle>
-              </DialogHeader>
-              <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
-                {followersList && followersList.length > 0 ? (
-                  followersList.map(item => (
-                    <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowersOpen(false)} />
-                  ))
-                ) : (
-                  <p className="text-center text-muted-foreground py-8">Пока нет подписчиков</p>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
 
           <Tabs defaultValue="posts" className="w-full">
             <TabsList className="w-full rounded-none bg-transparent h-12 p-0 border-b border-border/30">
               <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold">Посты</TabsTrigger>
               <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Медиа</TabsTrigger>
-              <TabsTrigger value="likes" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Лайки</TabsTrigger>
             </TabsList>
             
             <TabsContent value="posts" className="mt-0 divide-y divide-border/30">
-              {isPostsLoading || isRepostsLoading ? (
+              {isPostsLoading ? (
                 <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка...</div>
-              ) : combinedFeed.length > 0 ? (
-                combinedFeed.map((post) => (
-                  <PostCard key={post.repostId || post.id} post={post} isProfileView />
+              ) : userPosts && userPosts.length > 0 ? (
+                userPosts.map((post) => (
+                  <PostCard key={post.id} post={post} isProfileView />
                 ))
               ) : (
                 <div className="p-12 text-center text-muted-foreground">Здесь пока пусто</div>
               )}
             </TabsContent>
-
-            <TabsContent value="media" className="mt-0 divide-y divide-border/30">
-              {mediaFeed.length > 0 ? (
-                mediaFeed.map((post) => (
-                  <PostCard key={post.repostId || post.id} post={post} />
-                ))
-              ) : (
-                <div className="p-12 text-center text-muted-foreground">Нет постов с медиафайлами</div>
-              )}
-            </TabsContent>
-
-            <TabsContent value="likes" className="mt-0 divide-y divide-border/30">
-              {isLikesLoading ? (
-                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка лайков...</div>
-              ) : likedItems && likedItems.length > 0 ? (
-                likedItems.map((item) => (
-                  <PostCard key={item.id} post={item.postData || item} />
-                ))
-              ) : (
-                <div className="p-12 text-center text-muted-foreground">Вы еще не ставали лайки</div>
-              )}
+            <TabsContent value="media" className="mt-0">
+               <div className="p-12 text-center text-muted-foreground">Медиа отсутствуют</div>
             </TabsContent>
           </Tabs>
         </div>
+
+        <Dialog open={isFollowingOpen} onOpenChange={setIsFollowingOpen}>
+          <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl">
+            <DialogHeader><DialogTitle>Подписки</DialogTitle></DialogHeader>
+            <div className="max-h-[60vh] overflow-y-auto">
+              {followingList?.map(item => <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowingOpen(false)} />)}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isFollowersOpen} onOpenChange={setIsFollowersOpen}>
+          <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl">
+            <DialogHeader><DialogTitle>Подписчики</DialogTitle></DialogHeader>
+            <div className="max-h-[60vh] overflow-y-auto">
+              {followersList?.map(item => <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowersOpen(false)} />)}
+            </div>
+          </DialogContent>
+        </Dialog>
       </main>
 
       <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
-
       <MobileNav />
     </div>
   );
