@@ -43,11 +43,26 @@ service cloud.firestore {
     // Профили пользователей
     match /users/{userId} {
       allow read, list: if true;
-      allow write: if isOwner(userId);
+      // Владелец может менять профиль, другие могут обновлять счетчики подписок
+      allow create: if isOwner(userId);
+      allow update: if signedIn(); 
+      allow delete: if isOwner(userId);
       
       // История поиска пользователя - только для самого пользователя
       match /search_history/{searchId} {
         allow read, list, write: if isOwner(userId);
+      }
+
+      // Список подписок пользователя - только сам пользователь может добавлять/удалять
+      match /following/{followedId} {
+        allow read, list: if true;
+        allow write: if isOwner(userId);
+      }
+
+      // Список подписчиков - любой может подписаться/отписаться от этого пользователя (если ID документа == UID текущего)
+      match /followers/{followerId} {
+        allow read, list: if true;
+        allow write: if signedIn() && request.auth.uid == followerId;
       }
     }
 

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { firebaseConfig } from '@/firebase/config';
@@ -26,7 +27,7 @@ export function getSdks(firebaseApp: FirebaseApp) {
   let firestore;
   try {
     // В облачных средах gRPC часто блокируется. 
-    // Long Polling и отключение Streams гарантирует стабильное соединение.
+    // experimentalForceLongPolling + useFetchStreams: false гарантирует стабильное соединение.
     firestore = initializeFirestore(firebaseApp, {
       experimentalForceLongPolling: true,
       useFetchStreams: false,
