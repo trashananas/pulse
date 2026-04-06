@@ -21,7 +21,7 @@
         },
         "email": {
           "type": "string",
-          "description": "The user's email address (not used for authentication directly by this system).",
+          "description": "The user's email address.",
           "format": "email"
         },
         "bio": {
@@ -30,142 +30,41 @@
         },
         "avatarUrl": {
           "type": "string",
-          "description": "URL to the user's profile avatar image, stored in Firebase Storage.",
-          "format": "uri"
-        },
-        "coverImageUrl": {
-          "type": "string",
-          "description": "URL to the user's profile cover image, stored in Firebase Storage.",
-          "format": "uri"
-        },
-        "city": {
-          "type": "string",
-          "description": "The city specified by the user in their profile."
-        },
-        "website": {
-          "type": "string",
-          "description": "The URL of the user's personal website.",
+          "description": "URL to the user's profile avatar image.",
           "format": "uri"
         },
         "createdAt": {
           "type": "string",
           "description": "Timestamp when the user account was created.",
           "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the user's profile was last updated.",
-          "format": "date-time"
-        },
-        "followerCount": {
-          "type": "number",
-          "description": "Denormalized count of users who follow this user."
-        },
-        "followingCount": {
-          "type": "number",
-          "description": "Denormalized count of users this user is following."
-        },
-        "postCount": {
-          "type": "number",
-          "description": "Denormalized count of posts created by this user."
         }
       },
-      "required": [
-        "id",
-        "username",
-        "displayName",
-        "email",
-        "createdAt"
-      ]
+      "required": ["id", "username", "displayName", "email", "createdAt"]
     },
-    "Post": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Post",
+    "Conversation": {
+      "title": "Conversation",
       "type": "object",
-      "description": "Represents a single microblog post created by a user.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Post entity."
-        },
-        "authorId": {
-          "type": "string",
-          "description": "Reference to User. The unique identifier of the user who authored this post. (Relationship: User 1:N Post)"
-        },
-        "text": {
-          "type": "string",
-          "description": "The main textual content of the post."
-        },
-        "imageUrl": {
-          "type": "string",
-          "description": "URL to an attached image for the post, stored in Firebase Storage.",
-          "format": "uri"
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the post was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the post was last updated or edited.",
-          "format": "date-time"
-        },
-        "likeCount": {
-          "type": "number",
-          "description": "Denormalized count of likes received on this post."
-        },
-        "repostCount": {
-          "type": "number",
-          "description": "Denormalized count of times this post has been reposted."
-        },
-        "replyCount": {
-          "type": "number",
-          "description": "Denormalized count of replies to this post."
-        },
-        "tags": {
-          "type": "array",
-          "description": "An array of hashtags associated with the post.",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "authorId",
-        "text",
-        "createdAt"
-      ]
+        "id": { "type": "string" },
+        "participantIds": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "requestSenderId": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageTimestamp": { "type": "string", "format": "date-time" }
+      }
     },
-    "Search": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Search",
+    "Message": {
+      "title": "Message",
       "type": "object",
-      "description": "Represents a search term used in the system.",
       "properties": {
-        "term": {
-          "type": "string",
-          "description": "The search term entered by the user."
-        },
-        "usageCount": {
-          "type": "number",
-          "description": "How many times this term has been searched globally."
-        },
-        "lastSearchedAt": {
-          "type": "string",
-          "description": "The last time this term was searched.",
-          "format": "date-time"
-        }
-      },
-      "required": ["term", "usageCount"]
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "anonymous"]
   },
   "firestore": {
     "structure": [
@@ -173,68 +72,21 @@
         "path": "/users/{userId}",
         "definition": {
           "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profiles.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            }
-          ]
+          "description": "Stores user profiles."
         }
       },
       {
-        "path": "/posts/{postId}",
+        "path": "/conversations/{conversationId}",
         "definition": {
-          "entityName": "Post",
-          "schema": {
-            "$ref": "#/backend/entities/Post"
-          },
-          "description": "Stores public posts.",
-          "params": [
-            {
-              "name": "postId",
-              "description": "The unique identifier of the post."
-            }
-          ]
+          "entityName": "Conversation",
+          "description": "Messaging conversations."
         }
       },
       {
-        "path": "/searches/{termId}",
+        "path": "/conversations/{conversationId}/messages/{messageId}",
         "definition": {
-          "entityName": "Search",
-          "schema": {
-            "$ref": "#/backend/entities/Search"
-          },
-          "description": "Global search terms for suggestions. Document ID is the term itself (lowercased).",
-          "params": [
-            {
-              "name": "termId",
-              "description": "The lowercase search term."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/search_history/{searchId}",
-        "definition": {
-          "entityName": "Search",
-          "schema": {
-            "$ref": "#/backend/entities/Search"
-          },
-          "description": "User-specific search history for quick recall.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The ID of the user."
-            },
-            {
-              "name": "searchId",
-              "description": "Unique ID for the history item."
-            }
-          ]
+          "entityName": "Message",
+          "description": "Individual messages."
         }
       }
     ]
