@@ -18,52 +18,52 @@ export default function DevSeedPage() {
     
     const users = [
       {
-        id: 'dev_user_1',
+        id: 'tech_alex',
         username: '@tech_alex',
         displayName: 'Alex Tech',
         bio: 'AI & Web Developer. Люблю Next.js и Firebase.',
         city: 'San Francisco',
         website: 'https://alex.dev',
-        avatarUrl: 'https://picsum.photos/seed/user1/150/150',
+        avatarUrl: 'https://picsum.photos/seed/tech1/150/150',
         followerCount: 120,
         followingCount: 45,
         postCount: 3
       },
       {
-        id: 'dev_user_2',
+        id: 'maria_nature',
         username: '@maria_nature',
         displayName: 'Maria Green',
         bio: 'Фотограф дикой природы 🌿 Путешествую по миру.',
         city: 'Vancouver',
-        avatarUrl: 'https://picsum.photos/seed/user2/150/150',
+        avatarUrl: 'https://picsum.photos/seed/nature1/150/150',
         followerCount: 850,
         followingCount: 210,
         postCount: 3
       },
       {
-        id: 'dev_user_3',
+        id: 'dima_code',
         username: '@dima_code',
         displayName: 'Дмитрий Кодин',
         bio: 'Fullstack в стартапе. Пишу про Rust и TypeScript.',
         city: 'Berlin',
-        avatarUrl: 'https://picsum.photos/seed/user3/150/150',
+        avatarUrl: 'https://picsum.photos/seed/code1/150/150',
         followerCount: 45,
         followingCount: 300,
         postCount: 2
       },
       {
-        id: 'dev_user_4',
+        id: 'elena_ui',
         username: '@elena_ui',
         displayName: 'Elena Design',
         bio: 'UI/UX Designer. Создаю интерфейсы, которые дышат.',
         city: 'Milan',
-        avatarUrl: 'https://picsum.photos/seed/user4/150/150',
+        avatarUrl: 'https://picsum.photos/seed/design1/150/150',
         followerCount: 2300,
         followingCount: 150,
         postCount: 2
       },
       {
-        id: 'dev_user_5',
+        id: 'pulse_team',
         username: '@pulse_team',
         displayName: 'Pulse Team',
         bio: 'Официальный аккаунт Пульса. Будь в ритме!',
@@ -76,21 +76,21 @@ export default function DevSeedPage() {
     ];
 
     const posts = [
-      { authorId: 'dev_user_1', text: 'Genkit — это просто пушка для работы с LLM в Firebase! 🚀 #ai #firebase', imageUrl: 'https://picsum.photos/seed/ai1/800/600' },
-      { authorId: 'dev_user_1', text: 'Кто-нибудь уже пробовал Next.js 15 в продакшене? Поделитесь опытом.', imageUrl: null },
-      { authorId: 'dev_user_1', text: 'Завтра стрим по ShadCN UI. Будем верстать клон Твиттера за час.', imageUrl: null },
+      { authorId: 'tech_alex', text: 'Genkit — это просто пушка для работы с LLM в Firebase! 🚀 #ai #firebase', imageUrl: 'https://picsum.photos/seed/ai1/800/600' },
+      { authorId: 'tech_alex', text: 'Кто-нибудь уже пробовал Next.js 15 в продакшене? Поделитесь опытом.', imageUrl: null },
+      { authorId: 'tech_alex', text: 'Завтра стрим по ShadCN UI. Будем верстать клон Твиттера за час.', imageUrl: null },
       
-      { authorId: 'dev_user_2', text: 'Сегодняшний закат в горах просто нереальный... 🏔️', imageUrl: 'https://picsum.photos/seed/nature1/800/600' },
-      { authorId: 'dev_user_2', text: 'Нашла новый маршрут для хайкинга. Кто со мной в субботу?', imageUrl: null },
-      { authorId: 'dev_user_2', text: 'Тишина леса лечит лучше любого психолога.', imageUrl: 'https://picsum.photos/seed/forest1/800/600' },
+      { authorId: 'maria_nature', text: 'Сегодняшний закат в горах просто нереальный... 🏔️', imageUrl: 'https://picsum.photos/seed/nature1/800/600' },
+      { authorId: 'maria_nature', text: 'Нашла новый маршрут для хайкинга. Кто со мной в субботу?', imageUrl: null },
+      { authorId: 'maria_nature', text: 'Тишина леса лечит лучше любого психолога.', imageUrl: 'https://picsum.photos/seed/forest1/800/600' },
       
-      { authorId: 'dev_user_3', text: 'Переписал критический сервис на Rust. Памяти ест в 10 раз меньше. Шок.', imageUrl: null },
-      { authorId: 'dev_user_3', text: 'Почему JS-программисты так любят консоль-логи? Потому что это база.', imageUrl: null },
+      { authorId: 'dima_code', text: 'Переписал критический сервис на Rust. Памяти ест в 10 раз меньше. Шок.', imageUrl: null },
+      { authorId: 'dima_code', text: 'Почему JS-программисты так любят консоль-логи? Потому что это база.', imageUrl: null },
       
-      { authorId: 'dev_user_4', text: 'Минимализм — это не отсутствие чего-то. Это присутствие только необходимого.', imageUrl: 'https://picsum.photos/seed/design1/800/600' },
-      { authorId: 'dev_user_4', text: 'Вышел новый Figma-плагин для авто-генерации дизайн-систем. Мастхэв.', imageUrl: null },
+      { authorId: 'elena_ui', text: 'Минимализм — это не отсутствие чего-то. Это присутствие только необходимого.', imageUrl: 'https://picsum.photos/seed/design1/800/600' },
+      { authorId: 'elena_ui', text: 'Вышел новый Figma-плагин для авто-генерации дизайн-систем. Мастхэв.', imageUrl: null },
       
-      { authorId: 'dev_user_5', text: 'Добро пожаловать в Пульс! Мы рады видеть каждого из вас в нашей новой социальной сети. 💙', imageUrl: 'https://picsum.photos/seed/pulse1/800/600' }
+      { authorId: 'pulse_team', text: 'Добро пожаловать в Пульс! Мы рады видеть каждого из вас в нашей новой социальной сети. 💙', imageUrl: 'https://picsum.photos/seed/pulse1/800/600' }
     ];
 
     const tags = [
@@ -131,7 +131,7 @@ export default function DevSeedPage() {
 
       toast({
         title: "Данные засеяны!",
-        description: "5 пользователей и посты успешно добавлены в базу.",
+        description: "Пользователи теперь имеют красивые ID, совпадающие с их хэндлами.",
       });
     } catch (e) {
       console.error(e);
@@ -155,7 +155,7 @@ export default function DevSeedPage() {
         <div className="text-center space-y-4">
           <h1 className="text-4xl font-black italic tracking-tighter text-primary">DEV SEEDING</h1>
           <p className="text-muted-foreground max-w-md">
-            Нажмите кнопку ниже, чтобы наполнить базу данных тестовыми пользователями, постами и тегами.
+            Нажмите кнопку ниже, чтобы наполнить базу данных. ID пользователей теперь будут совпадать с их хэндлами (например, /profile/dima_code).
           </p>
         </div>
 
