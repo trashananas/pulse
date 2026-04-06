@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Input } from '@/components/ui/input';
 import { Search, TrendingUp, UserPlus } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, limit, doc, serverTimestamp, increment } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 
@@ -28,19 +28,53 @@ export const RightSidebar = () => {
   }, [db]);
   const { data: trendingTags, isLoading: isTagsLoading } = useCollection(tagsQuery);
 
+  // Получаем список подписок текущего пользователя для фильтрации
+  const followingQuery = useMemoFirebase(() => {
+    if (!db || !currentUser) return null;
+    return query(collection(db, 'users', currentUser.uid, 'following'));
+  }, [db, currentUser]);
+  const { data: followingData } = useCollection(followingQuery);
+
+  const followingIds = useMemo(() => {
+    return new Set(followingData?.map(f => f.id) || []);
+  }, [followingData]);
+
   const usersQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'users'), limit(20));
+    return query(collection(db, 'users'), limit(50));
   }, [db]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection(usersQuery);
 
-  const suggestedUsers = allUsers?.filter(u => u.id !== currentUser?.uid) || [];
+  // Фильтруем: исключаем себя и тех, на кого уже подписаны
+  const suggestedUsers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(u => 
+      u.id !== currentUser?.uid && 
+      !followingIds.has(u.id)
+    );
+  }, [allUsers, currentUser, followingIds]);
 
   const visibleTags = trendingTags?.slice(0, tagsDisplayLimit) || [];
   const visibleUsers = suggestedUsers.slice(0, usersDisplayLimit);
 
   const hasMoreTags = (trendingTags?.length || 0) > tagsDisplayLimit;
   const hasMoreUsers = suggestedUsers.length > usersDisplayLimit;
+
+  const handleFollow = (e: React.MouseEvent, targetId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!db || !currentUser || !targetId || currentUser.uid === targetId) return;
+
+    const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', targetId);
+    const targetFollowersRef = doc(db, 'users', targetId, 'followers', currentUser.uid);
+    const myProfileRef = doc(db, 'users', currentUser.uid);
+    const targetProfileRef = doc(db, 'users', targetId);
+
+    setDocumentNonBlocking(myFollowingRef, { createdAt: serverTimestamp() }, { merge: true });
+    setDocumentNonBlocking(targetFollowersRef, { createdAt: serverTimestamp() }, { merge: true });
+    updateDocumentNonBlocking(myProfileRef, { followingCount: increment(1) });
+    updateDocumentNonBlocking(targetProfileRef, { followerCount: increment(1) });
+  };
 
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchValue.trim() && db && currentUser) {
@@ -134,7 +168,7 @@ export const RightSidebar = () => {
                 ) : visibleUsers.length > 0 ? (
                   visibleUsers.map((user) => (
                     <Link key={user.id} href={`/profile/${user.id}`}>
-                      <div className="px-5 py-4 flex items-center justify-between hover:bg-accent/20 cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                      <div className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.03] cursor-pointer transition-colors border-b border-border/20 last:border-0">
                         <div className="flex gap-3 min-w-0">
                           <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
                             <AvatarImage src={user.avatarUrl} />
@@ -145,13 +179,20 @@ export const RightSidebar = () => {
                             <p className="text-sm text-muted-foreground truncate">{user.username}</p>
                           </div>
                         </div>
-                        <Button size="sm" className="rounded-full h-8 px-4 font-bold bg-white text-black hover:bg-white/90 flex-shrink-0">Читать</Button>
+                        <Button 
+                          size="sm" 
+                          onClick={(e) => handleFollow(e, user.id)}
+                          className="rounded-full h-8 px-4 font-black bg-white text-black hover:bg-white/90 flex-shrink-0 transition-all active:scale-90"
+                        >
+                          Читать
+                        </Button>
                       </div>
                     </Link>
                   ))
                 ) : (
-                  <div className="px-5 py-8 text-center text-muted-foreground text-sm">
-                    Нет рекомендаций
+                  <div className="px-5 py-8 text-center text-muted-foreground text-sm flex flex-col gap-2">
+                    <p>Нет новых рекомендаций</p>
+                    <p className="text-xs">Вы подписаны на всех популярных пользователей!</p>
                   </div>
                 )}
               </div>
@@ -174,7 +215,7 @@ export const RightSidebar = () => {
         <Link href="#" className="hover:underline">Приватность</Link>
         <Link href="#" className="hover:underline">Куки</Link>
         <Link href="#" className="hover:underline">О нас</Link>
-        <span>© 2024 Пульс</span>
+        <span>© 2026 Пульс</span>
       </footer>
     </aside>
   );
