@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -12,7 +13,6 @@ service cloud.firestore {
     }
 
     // --- 1. ГЛОБАЛЬНЫЕ ПРАВИЛА ДЛЯ COLLECTION GROUP ---
-    // Это критически важно для вкладок "Ответы", "Лайки" и "Репосты" в профиле
     
     match /{path=**}/replies/{id} {
       allow read, list: if true;
@@ -35,7 +35,7 @@ service cloud.firestore {
     }
 
     match /{path=**}/bookmarks/{id} {
-      allow read, list: if signedIn() && (isOwner(request.auth.uid) || isOwner(resource.data.userId));
+      allow read, list: if signedIn();
     }
 
     // --- 2. ОСНОВНЫЕ КОЛЛЕКЦИИ ---
@@ -45,10 +45,9 @@ service cloud.firestore {
       allow read, list: if true;
       allow write: if isOwner(userId);
       
-      // Правила для вложенных коллекций внутри match /users/
-      match /{allSubcollections=**} {
-        allow read, list: if true;
-        allow write: if isOwner(userId);
+      // История поиска пользователя - только для самого пользователя
+      match /search_history/{searchId} {
+        allow read, list, write: if isOwner(userId);
       }
     }
 
@@ -56,8 +55,6 @@ service cloud.firestore {
     match /posts/{postId} {
       allow read, list: if true;
       allow create: if signedIn();
-      
-      // Разрешаем обновление счетчиков и данных поста
       allow update: if signedIn(); 
       allow delete: if signedIn() && (resource.data.authorId == request.auth.uid);
       
@@ -65,6 +62,12 @@ service cloud.firestore {
         allow read, list: if true;
         allow write: if signedIn();
       }
+    }
+
+    // Поиск (глобальный)
+    match /searches/{termId} {
+      allow read, list: if true;
+      allow write: if signedIn();
     }
 
     // Теги
@@ -85,4 +88,3 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v99-final-group-query-fix

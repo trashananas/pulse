@@ -9,15 +9,18 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, limit } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
+import { collection, query, limit, doc, serverTimestamp, increment } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 
 export const RightSidebar = () => {
   const { user: currentUser } = useUser();
   const db = useFirestore();
+  const router = useRouter();
 
   const [tagsDisplayLimit, setTagsDisplayLimit] = useState(5);
   const [usersDisplayLimit, setUsersDisplayLimit] = useState(3);
+  const [searchValue, setSearchValue] = useState('');
 
   const tagsQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -39,12 +42,37 @@ export const RightSidebar = () => {
   const hasMoreTags = (trendingTags?.length || 0) > tagsDisplayLimit;
   const hasMoreUsers = suggestedUsers.length > usersDisplayLimit;
 
+  const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && searchValue.trim() && db && currentUser) {
+      const finalTerm = searchValue.trim();
+      const termId = finalTerm.toLowerCase().replace(/\s+/g, '_');
+
+      // Записываем поиск
+      setDocumentNonBlocking(doc(db, 'searches', termId), {
+        term: finalTerm,
+        usageCount: increment(1),
+        lastSearchedAt: serverTimestamp()
+      }, { merge: true });
+
+      addDocumentNonBlocking(collection(db, 'users', currentUser.uid, 'search_history'), {
+        term: finalTerm,
+        lastSearchedAt: serverTimestamp()
+      });
+
+      router.push(`/explore?q=${encodeURIComponent(finalTerm)}`);
+      setSearchValue('');
+    }
+  };
+
   return (
     <aside className="hidden lg:flex flex-col gap-6 py-4 px-4 h-screen sticky top-0 w-full overflow-hidden bg-background">
       <div className="relative group w-full flex-shrink-0">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4 transition-colors group-focus-within:text-primary" />
         <Input 
           placeholder="Поиск в Пульсе" 
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          onKeyDown={handleSearch}
           className="pl-12 h-11 bg-muted/30 border-none rounded-full focus-visible:ring-1 focus-visible:ring-primary/50 w-full"
         />
       </div>
