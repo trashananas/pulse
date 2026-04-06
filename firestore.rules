@@ -11,9 +11,8 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP ---
-    // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы collectionGroup запросов.
-    // Это исправляет ошибку FirebaseError: Missing or insufficient permissions при list на "/"
+    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (КРИТИЧНО ДЛЯ ПРОФИЛЯ) ---
+    // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы запросов по всей базе (например, "все мои ответы")
     
     match /{path=**}/replies/{id} {
       allow read, list: if true;
@@ -33,6 +32,10 @@ service cloud.firestore {
     
     match /{path=**}/following/{id} {
       allow read, list: if true;
+    }
+
+    match /{path=**}/bookmarks/{id} {
+      allow read, list: if signedIn() && (isOwner(request.auth.uid) || isOwner(resource.data.userId));
     }
 
     // --- 2. ОСНОВНЫЕ КОЛЛЕКЦИИ ---
@@ -75,7 +78,7 @@ service cloud.firestore {
       allow read, list: if true;
       allow create: if signedIn();
       
-      // Разрешаем обновление счетчиков всем авторизованным, контента - только автору
+      // Разрешаем обновление счетчиков всем авторизованным
       allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
@@ -126,4 +129,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v48-final-group-query-fix
+// Deployment ID: 2024-05-24-v55-polling-and-group-query-fix
