@@ -67,6 +67,9 @@ export default function PrivacySettingsPage() {
       title: "Настройки конфиденциальности обновлены",
       description: "Ваши изменения вступят в силу немедленно.",
     });
+
+    // Возвращаем пользователя на основную вкладку настроек
+    router.push('/settings');
   };
 
   const PRIVACY_OPTIONS = [
