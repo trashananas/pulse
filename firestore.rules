@@ -2,6 +2,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    
     // Вспомогательные функции
     function signedIn() {
       return request.auth != null;
@@ -12,17 +13,25 @@ service cloud.firestore {
     }
 
     // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск / list на корне) ---
-    // Эти правила необходимы для работы вкладок в профиле через collectionGroup
+    // КРИТИЧЕСКИ ВАЖНО: Эти правила должны быть на верхнем уровне для работы collectionGroup запросов.
     
-    match /{path=**}/replies/{replyId} {
+    match /{path=**}/replies/{id} {
       allow read, get, list: if true;
     }
     
-    match /{path=**}/liked_posts/{postId} {
+    match /{path=**}/liked_posts/{id} {
       allow read, get, list: if true;
     }
 
-    match /{path=**}/reposted_posts/{postId} {
+    match /{path=**}/reposted_posts/{id} {
+      allow read, get, list: if true;
+    }
+    
+    match /{path=**}/followers/{id} {
+      allow read, get, list: if true;
+    }
+    
+    match /{path=**}/following/{id} {
       allow read, get, list: if true;
     }
 
@@ -33,6 +42,7 @@ service cloud.firestore {
       allow read, get, list: if true;
       allow write: if isOwner(userId);
       
+      // Доступ к личным подколлекциям
       match /followers/{followerId} {
         allow read, get, list: if true;
         allow write: if signedIn() && request.auth.uid == followerId;
@@ -91,8 +101,6 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'repliesCount'])
         );
         allow delete: if signedIn() && (isOwner(resource.data.authorId) || isOwner(get(/databases/$(database)/documents/posts/$(postId)).data.authorId));
-        
-        match /likes/{userId} { allow read, get, list: if true; allow write: if isOwner(userId); }
       }
     }
 
@@ -114,4 +122,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v28-final-list-fix
+// Deployment ID: 2024-05-24-v32-collection-group-root-fix
