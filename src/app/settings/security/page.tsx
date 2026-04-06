@@ -10,7 +10,7 @@ import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase, updateDocument
 import { initiatePasswordReset, reauthenticateWithMagicWord, deleteCurrentUser } from '@/firebase/non-blocking-login';
 import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Lock, Shield, Trash2, CheckCircle2, AlertCircle, Mail, Key } from 'lucide-react';
+import { ArrowLeft, Lock, Shield, Trash2, Mail, Key, AlertCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 
@@ -33,7 +33,7 @@ export default function SecuritySettingsPage() {
       await initiatePasswordReset(auth, user.email);
       toast({ 
         title: "Письмо отправлено", 
-        description: "Перейдите по ссылке в письме и смените пароль на 'approve' для верификации или на 'delete' для удаления." 
+        description: "Инструкции по смене пароля отправлены на ваш email." 
       });
     } catch (e: any) {
       toast({ variant: "destructive", title: "Ошибка", description: e.message });
@@ -52,7 +52,7 @@ export default function SecuritySettingsPage() {
       });
       toast({ 
         title: "Успех!", 
-        description: "Ваш аккаунт верифицирован. Теперь вы можете сменить пароль обратно на надежный через настройки почты." 
+        description: "Ваш аккаунт верифицирован. Теперь вы можете сменить пароль обратно на надежный." 
       });
     } else {
       toast({ 
@@ -109,6 +109,7 @@ export default function SecuritySettingsPage() {
         </header>
 
         <div className="p-6 space-y-12 max-w-2xl mx-auto md:mx-0">
+          {/* Секция: Верификация */}
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-primary mb-2">
               <Shield size={24} />
@@ -118,13 +119,13 @@ export default function SecuritySettingsPage() {
             <div className="p-6 bg-accent/5 rounded-3xl border border-border/50 space-y-6">
               <div className="flex justify-between items-start gap-4">
                 <div className="space-y-1">
-                  <p className="font-bold text-lg">Статус верификации</p>
+                  <p className="font-bold text-lg">Статус аккаунта</p>
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     {profile?.isVerified 
-                      ? "Ваш аккаунт полностью подтвержден." 
+                      ? "Ваш аккаунт верифицирован. Все функции доступны." 
                       : isMuted 
-                        ? "Аккаунт в муте. Верифицируйте почту, чтобы снять ограничения." 
-                        : "У вас есть 24 часа с момента регистрации, чтобы подтвердить аккаунт."}
+                        ? "Аккаунт ограничен (Мут). Верифицируйте почту, чтобы снять ограничения." 
+                        : "Подтвердите аккаунт в течение 24 часов после регистрации."}
                   </p>
                 </div>
                 {profile?.isVerified ? (
@@ -145,7 +146,7 @@ export default function SecuritySettingsPage() {
                       variant="outline"
                       className="rounded-2xl h-14 font-black border-primary/30 text-primary hover:bg-primary/10"
                     >
-                      <Mail className="mr-2" size={18} /> Сбросить пароль
+                      <Mail className="mr-2" size={18} /> Письмо сброса
                     </Button>
                     <Button 
                       onClick={handleCheckVerification}
@@ -155,14 +156,39 @@ export default function SecuritySettingsPage() {
                       <Key className="mr-2" size={18} /> Проверить 'approve'
                     </Button>
                   </div>
-                  <p className="text-[11px] text-muted-foreground text-center bg-background/40 p-3 rounded-xl border border-border/20">
-                    Инструкция: Нажмите «Сбросить пароль», перейдите по ссылке из письма, установите пароль <span className="text-primary font-bold">approve</span>, а затем вернитесь сюда и нажмите «Проверить».
-                  </p>
+                  <div className="text-[11px] text-muted-foreground p-3 rounded-xl border border-border/20 bg-background/40">
+                    <p className="font-bold text-foreground mb-1">Инструкция:</p>
+                    1. Нажмите «Письмо сброса».<br />
+                    2. В письме перейдите по ссылке и установите пароль: <span className="text-primary font-bold">approve</span><br />
+                    3. Вернитесь сюда и нажмите «Проверить 'approve'».
+                  </div>
                 </div>
               )}
             </div>
           </section>
 
+          {/* Секция: Смена пароля (НОВАЯ) */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3 text-foreground mb-2">
+              <Lock size={24} />
+              <h2 className="text-xl font-black italic tracking-tight">Управление паролем</h2>
+            </div>
+            <div className="p-6 bg-accent/5 rounded-3xl border border-border/50 space-y-4">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Если вы хотите сменить текущий пароль на новый (после верификации или просто для безопасности), мы отправим вам защищенную ссылку на почту.
+              </p>
+              <Button 
+                onClick={handleSendResetEmail}
+                disabled={isLoading}
+                variant="secondary"
+                className="w-full rounded-2xl h-14 font-black transition-all active:scale-95"
+              >
+                <Mail className="mr-2" size={18} /> Сменить пароль
+              </Button>
+            </div>
+          </section>
+
+          {/* Секция: Удаление аккаунта */}
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-destructive mb-2">
               <Trash2 size={24} />
@@ -173,21 +199,19 @@ export default function SecuritySettingsPage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-destructive">
                   <Lock size={18} />
-                  <p className="font-bold text-lg">Есть доступ к почте?</p>
+                  <p className="font-bold text-lg">Мгновенное удаление</p>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Для мгновенного удаления установите пароль <span className="text-destructive font-bold">delete</span> через письмо сброса пароля и нажмите кнопку ниже.
+                  Если у вас есть доступ к почте, установите пароль <span className="text-destructive font-bold">delete</span> через письмо сброса и нажмите кнопку ниже.
                 </p>
-                <div className="flex gap-3">
-                  <Button 
-                    onClick={handleCheckDelete} 
-                    disabled={isLoading}
-                    variant="destructive" 
-                    className="flex-1 rounded-2xl h-14 font-black shadow-lg shadow-destructive/20 transition-all active:scale-95"
-                  >
-                    Удалить мгновенно (delete)
-                  </Button>
-                </div>
+                <Button 
+                  onClick={handleCheckDelete} 
+                  disabled={isLoading}
+                  variant="destructive" 
+                  className="w-full rounded-2xl h-14 font-black shadow-lg shadow-destructive/20 transition-all active:scale-95"
+                >
+                  Удалить аккаунт (delete)
+                </Button>
               </div>
               
               <div className="pt-8 border-t border-destructive/10 space-y-4">
@@ -196,7 +220,7 @@ export default function SecuritySettingsPage() {
                   <p className="font-bold text-lg">Нет доступа к почте?</p>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  Если вы потеряли доступ к почтовому ящику, воспользуйтесь процедурой удаления через сетку подтверждения.
+                  Воспользуйтесь процедурой удаления через сетку подтверждения. Это займет время, но не требует доступа к email.
                 </p>
                 <Button 
                   variant="outline" 
