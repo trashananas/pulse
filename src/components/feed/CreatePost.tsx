@@ -5,7 +5,7 @@ import { useState, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Image as ImageIcon, Smile, X } from 'lucide-react';
+import { Image as ImageIcon, Laugh, X } from 'lucide-react';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
@@ -124,7 +124,7 @@ export const CreatePost = () => {
                     className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50"
                     title="Добавить смайлик"
                   >
-                    <Smile size={22} />
+                    <Laugh size={22} />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent side="top" align="start" className="w-72 p-2 bg-zinc-900 border-zinc-800 rounded-2xl shadow-2xl">
