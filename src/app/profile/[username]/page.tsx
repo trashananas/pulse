@@ -11,9 +11,10 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => void }) => {
@@ -52,6 +53,7 @@ export default function ProfilePage() {
   
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
 
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
@@ -89,8 +91,49 @@ export default function ProfilePage() {
     return doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
   }, [db, currentUser, resolvedProfileId]);
 
+  const followedByRef = useMemoFirebase(() => {
+    if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return null;
+    return doc(db, 'users', resolvedProfileId, 'following', currentUser.uid);
+  }, [db, currentUser, resolvedProfileId]);
+
   const { data: followDoc } = useDoc(followRef);
+  const { data: followedByDoc } = useDoc(followedByRef);
+  
   const isFollowing = !!followDoc;
+  const isFollowedBy = !!followedByDoc;
+  const isMutual = isFollowing && isFollowedBy;
+  const isOwnProfile = currentUser?.uid === resolvedProfileId;
+
+  const checkVisibility = (mode: string | undefined) => {
+    if (isOwnProfile || mode === 'everyone') return true;
+    if (mode === 'followers') return isFollowing;
+    if (mode === 'mutual') return isMutual;
+    return true; // default
+  };
+
+  const handleOpenFollowers = () => {
+    if (checkVisibility(profileData?.privacyFollowers)) {
+      setIsFollowersOpen(true);
+    } else {
+      toast({
+        title: "Доступ ограничен",
+        description: "Пользователь скрыл список подписчиков настройками приватности.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleOpenFollowing = () => {
+    if (checkVisibility(profileData?.privacyFollowing)) {
+      setIsFollowingOpen(true);
+    } else {
+      toast({
+        title: "Доступ ограничен",
+        description: "Пользователь скрыл список подписок настройками приватности.",
+        variant: "destructive"
+      });
+    }
+  };
 
   const handleFollow = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -132,8 +175,6 @@ export default function ProfilePage() {
     return query(collection(db, 'users', resolvedProfileId, 'liked_posts'), orderBy('createdAt', 'desc'), limit(50));
   }, [db, resolvedProfileId]);
   const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
-
-  const isOwnProfile = currentUser?.uid === resolvedProfileId;
 
   if (isAuthLoading || isProfileLoading || isSearchingHandle) {
     return (
@@ -249,59 +290,65 @@ export default function ProfilePage() {
             </div>
 
             <div className="flex gap-4 mt-4 pb-6">
-              <Dialog open={isFollowingOpen} onOpenChange={setIsFollowingOpen}>
-                <DialogTrigger asChild>
-                  <div className="hover:underline cursor-pointer">
-                    <span className="font-bold text-foreground">{displayUser.following}</span>
-                    <span className="text-muted-foreground ml-1">подписок</span>
-                  </div>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
-                  <DialogHeader>
-                    <DialogTitle className="text-xl font-black flex items-center gap-2">
-                      <Users size={20} className="text-primary" />
-                      Подписки
-                    </DialogTitle>
-                  </DialogHeader>
-                  <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
-                    {followingList && followingList.length > 0 ? (
-                      followingList.map(item => (
-                        <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowingOpen(false)} />
-                      ))
-                    ) : (
-                      <p className="text-center text-muted-foreground py-8">Никого нет в подписках</p>
-                    )}
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <div 
+                onClick={handleOpenFollowing} 
+                className="hover:underline cursor-pointer flex items-center gap-1"
+              >
+                <span className="font-bold text-foreground">{displayUser.following}</span>
+                <span className="text-muted-foreground">подписок</span>
+                {!checkVisibility(profileData?.privacyFollowing) && <Lock size={12} className="text-muted-foreground ml-1" />}
+              </div>
 
-              <Dialog open={isFollowersOpen} onOpenChange={setIsFollowersOpen}>
-                <DialogTrigger asChild>
-                  <div className="hover:underline cursor-pointer">
-                    <span className="font-bold text-foreground">{displayUser.followers}</span>
-                    <span className="text-muted-foreground ml-1">подписчиков</span>
-                  </div>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
-                  <DialogHeader>
-                    <DialogTitle className="text-xl font-black flex items-center gap-2">
-                      <Users size={20} className="text-primary" />
-                      Подписчики
-                    </DialogTitle>
-                  </DialogHeader>
-                  <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
-                    {followersList && followersList.length > 0 ? (
-                      followersList.map(item => (
-                        <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowersOpen(false)} />
-                      ))
-                    ) : (
-                      <p className="text-center text-muted-foreground py-8">Пока нет подписчиков</p>
-                    )}
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <div 
+                onClick={handleOpenFollowers} 
+                className="hover:underline cursor-pointer flex items-center gap-1"
+              >
+                <span className="font-bold text-foreground">{displayUser.followers}</span>
+                <span className="text-muted-foreground">подписчиков</span>
+                {!checkVisibility(profileData?.privacyFollowers) && <Lock size={12} className="text-muted-foreground ml-1" />}
+              </div>
             </div>
           </div>
+
+          <Dialog open={isFollowingOpen} onOpenChange={setIsFollowingOpen}>
+            <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-black flex items-center gap-2">
+                  <Users size={20} className="text-primary" />
+                  Подписки
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
+                {followingList && followingList.length > 0 ? (
+                  followingList.map(item => (
+                    <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowingOpen(false)} />
+                  ))
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">Никого нет в подписках</p>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isFollowersOpen} onOpenChange={setIsFollowersOpen}>
+            <DialogContent className="sm:max-w-[425px] bg-zinc-900 border-zinc-800 rounded-2xl max-h-[80vh] flex flex-col">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-black flex items-center gap-2">
+                  <Users size={20} className="text-primary" />
+                  Подписчики
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto pr-2 mt-4 scrollbar-hide">
+                {followersList && followersList.length > 0 ? (
+                  followersList.map(item => (
+                    <UserListItem key={item.id} userId={item.id} onClose={() => setIsFollowersOpen(false)} />
+                  ))
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">Пока нет подписчиков</p>
+                )}
+              </div>
+            </DialogContent>
+          </Dialog>
 
           <Tabs defaultValue="posts" className="w-full">
             <TabsList className="w-full rounded-none bg-transparent h-12 p-0 border-b border-border/30">

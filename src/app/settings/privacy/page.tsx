@@ -12,7 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Shield, Eye, History, BellOff } from 'lucide-react';
+import { ArrowLeft, Shield, Eye, History, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 export default function PrivacySettingsPage() {
@@ -30,6 +30,8 @@ export default function PrivacySettingsPage() {
 
   const [settings, setSettings] = useState({
     privacyLikes: 'everyone',
+    privacyFollowers: 'everyone',
+    privacyFollowing: 'everyone',
     saveSearchHistory: true,
     privateAccount: false,
     showOnlineStatus: true,
@@ -39,6 +41,8 @@ export default function PrivacySettingsPage() {
     if (profileData) {
       setSettings({
         privacyLikes: profileData.privacyLikes || 'everyone',
+        privacyFollowers: profileData.privacyFollowers || 'everyone',
+        privacyFollowing: profileData.privacyFollowing || 'everyone',
         saveSearchHistory: profileData.saveSearchHistory !== false,
         privateAccount: !!profileData.privateAccount,
         showOnlineStatus: profileData.showOnlineStatus !== false,
@@ -88,16 +92,66 @@ export default function PrivacySettingsPage() {
               className="space-y-3"
             >
               <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
-                <RadioGroupItem value="everyone" id="everyone" />
+                <Label htmlFor="likes-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
+                <RadioGroupItem value="everyone" id="likes-everyone" />
               </div>
               <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
-                <RadioGroupItem value="followers" id="followers" />
+                <Label htmlFor="likes-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
+                <RadioGroupItem value="followers" id="likes-followers" />
               </div>
               <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
-                <RadioGroupItem value="mutual" id="mutual" />
+                <Label htmlFor="likes-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
+                <RadioGroupItem value="mutual" id="likes-mutual" />
+              </div>
+            </RadioGroup>
+          </section>
+
+          <section className="space-y-6">
+            <div className="flex items-center gap-3 text-primary mb-2">
+              <Users size={24} />
+              <h2 className="text-xl font-black italic">Кто видит ваших подписчиков</h2>
+            </div>
+            <RadioGroup 
+              value={settings.privacyFollowers} 
+              onValueChange={(val) => setSettings({...settings, privacyFollowers: val})}
+              className="space-y-3"
+            >
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="followers-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
+                <RadioGroupItem value="everyone" id="followers-everyone" />
+              </div>
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="followers-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
+                <RadioGroupItem value="followers" id="followers-followers" />
+              </div>
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="followers-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
+                <RadioGroupItem value="mutual" id="followers-mutual" />
+              </div>
+            </RadioGroup>
+          </section>
+
+          <section className="space-y-6">
+            <div className="flex items-center gap-3 text-primary mb-2">
+              <Users size={24} />
+              <h2 className="text-xl font-black italic">Кто видит ваши подписки</h2>
+            </div>
+            <RadioGroup 
+              value={settings.privacyFollowing} 
+              onValueChange={(val) => setSettings({...settings, privacyFollowing: val})}
+              className="space-y-3"
+            >
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="following-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
+                <RadioGroupItem value="everyone" id="following-everyone" />
+              </div>
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="following-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
+                <RadioGroupItem value="followers" id="following-followers" />
+              </div>
+              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
+                <Label htmlFor="following-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
+                <RadioGroupItem value="mutual" id="following-mutual" />
               </div>
             </RadioGroup>
           </section>
