@@ -5,7 +5,7 @@ import { useState, useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Image as ImageIcon, Laugh, X } from 'lucide-react';
+import { Image as ImageIcon, X } from 'lucide-react';
 import { useUser, useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection, serverTimestamp } from 'firebase/firestore';
 import Image from 'next/image';
@@ -24,6 +24,25 @@ const COMMON_EMOJIS = [
   "🧠", "🦴", "🦷", "🗣", "👤", "👥", "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "💔", "❣️", "💕", 
   "💞", "💓", "💗", "💖", "🔥", "✨", "🌟", "🚀", "🎉", "💯"
 ];
+
+// Кастомная иконка смайлика как на скриншоте
+const IconSmiley = ({ size = 22 }: { size?: number }) => (
+  <svg 
+    width={size} 
+    height={size} 
+    viewBox="0 0 24 24" 
+    fill="none" 
+    stroke="currentColor" 
+    strokeWidth="2" 
+    strokeLinecap="round" 
+    strokeLinejoin="round"
+  >
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+    <line x1="9" y1="9" x2="9.01" y2="9" />
+    <line x1="15" y1="9" x2="15.01" y2="9" />
+  </svg>
+);
 
 export const CreatePost = () => {
   const { user } = useUser();
@@ -124,7 +143,7 @@ export const CreatePost = () => {
                     className="p-2 text-primary hover:bg-primary/10 rounded-full transition-colors disabled:opacity-50"
                     title="Добавить смайлик"
                   >
-                    <Laugh size={22} />
+                    <IconSmiley size={22} />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent side="top" align="start" className="w-72 p-2 bg-zinc-900 border-zinc-800 rounded-2xl shadow-2xl">
