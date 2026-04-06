@@ -1,9 +1,8 @@
-
 "use client"
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, useUser, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { useAuth, useUser, initiateEmailSignIn, initiateEmailSignUp, initiateAnonymousSignIn, initiatePasswordReset, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -11,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { doc, serverTimestamp } from 'firebase/firestore';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
@@ -24,10 +23,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [isResetView, setIsResetView] = useState(false);
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      // При входе проверяем/создаем базовый профиль
       const userRef = doc(db, 'users', user.uid);
       setDocumentNonBlocking(userRef, {
         id: user.uid,
@@ -55,7 +54,7 @@ export default function LoginPage() {
       case 'auth/invalid-email':
         return 'Некорректный формат email.';
       default:
-        return error?.message || 'Произошла ошибка при входе.';
+        return error?.message || 'Произошла ошибка.';
     }
   };
 
@@ -91,6 +90,35 @@ export default function LoginPage() {
     }
   };
 
+  const handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) {
+      toast({
+        variant: "destructive",
+        title: "Внимание",
+        description: "Пожалуйста, введите ваш email."
+      });
+      return;
+    }
+    setIsLoading(true);
+    try {
+      await initiatePasswordReset(auth, email);
+      toast({
+        title: "Инструкции отправлены",
+        description: `Проверьте почту ${email} для восстановления пароля.`
+      });
+      setIsResetView(false);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Ошибка сброса",
+        description: getErrorMessage(error)
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleAnonymousSignIn = async () => {
     setIsLoading(true);
     try {
@@ -122,18 +150,24 @@ export default function LoginPage() {
 
       <Card className="w-full max-w-[400px] bg-zinc-950 border-zinc-800 shadow-[0_0_50px_-12px_rgba(72,152,230,0.3)] rounded-3xl overflow-hidden">
         <CardContent className="pt-8">
-          <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 bg-zinc-900 mb-8 p-1 rounded-2xl">
-              <TabsTrigger value="login" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Вход</TabsTrigger>
-              <TabsTrigger value="signup" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Регистрация</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="login" className="space-y-6">
-              <form onSubmit={handleEmailSignIn} className="space-y-4">
+          {isResetView ? (
+            <div className="space-y-6">
+              <button 
+                onClick={() => setIsResetView(false)}
+                className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors mb-4"
+              >
+                <ArrowLeft size={18} />
+                <span className="text-sm font-bold">Назад</span>
+              </button>
+              <div className="space-y-2">
+                <h2 className="text-2xl font-black">Восстановление</h2>
+                <p className="text-sm text-muted-foreground">Введите почту, и мы пришлем ссылку для сброса пароля.</p>
+              </div>
+              <form onSubmit={handlePasswordReset} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-zinc-400 ml-1">Email</Label>
+                  <Label htmlFor="reset-email" className="text-zinc-400 ml-1">Email</Label>
                   <Input 
-                    id="email" 
+                    id="reset-email" 
                     type="email" 
                     placeholder="name@example.com" 
                     className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
@@ -142,72 +176,108 @@ export default function LoginPage() {
                     required
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password" className="text-zinc-400 ml-1">Пароль</Label>
-                  <div className="relative">
-                    <Input 
-                      id="password" 
-                      type={showPassword ? "text" : "password"} 
-                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
-                    >
-                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
-                  </div>
-                </div>
                 <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
-                  {isLoading ? "Загрузка..." : "Войти"}
+                  {isLoading ? "Отправка..." : "Сбросить пароль"}
                 </Button>
               </form>
-            </TabsContent>
+            </div>
+          ) : (
+            <Tabs defaultValue="login" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 bg-zinc-900 mb-8 p-1 rounded-2xl">
+                <TabsTrigger value="login" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Вход</TabsTrigger>
+                <TabsTrigger value="signup" className="rounded-xl data-[state=active]:bg-zinc-800 data-[state=active]:text-primary font-bold">Регистрация</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="login" className="space-y-6">
+                <form onSubmit={handleEmailSignIn} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="email" className="text-zinc-400 ml-1">Email</Label>
+                    <Input 
+                      id="email" 
+                      type="email" 
+                      placeholder="name@example.com" 
+                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center ml-1">
+                      <Label htmlFor="password" className="text-zinc-400">Пароль</Label>
+                      <button 
+                        type="button" 
+                        onClick={() => setIsResetView(true)}
+                        className="text-xs text-primary hover:underline font-bold"
+                      >
+                        Забыли пароль?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <Input 
+                        id="password" 
+                        type={showPassword ? "text" : "password"} 
+                        className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
+                      >
+                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                      </button>
+                    </div>
+                  </div>
+                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
+                    {isLoading ? "Загрузка..." : "Войти"}
+                  </Button>
+                </form>
+              </TabsContent>
 
-            <TabsContent value="signup" className="space-y-6">
-              <form onSubmit={handleEmailSignUp} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="signup-email" className="text-zinc-400 ml-1">Email</Label>
-                  <Input 
-                    id="signup-email" 
-                    type="email" 
-                    placeholder="name@example.com" 
-                    className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="signup-password" className="text-zinc-400 ml-1">Пароль</Label>
-                  <div className="relative">
+              <TabsContent value="signup" className="space-y-6">
+                <form onSubmit={handleEmailSignUp} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-email" className="text-zinc-400 ml-1">Email</Label>
                     <Input 
-                      id="signup-password" 
-                      type={showPassword ? "text" : "password"} 
-                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      id="signup-email" 
+                      type="email" 
+                      placeholder="name@example.com" 
+                      className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
                       required
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
-                    >
-                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                    </button>
                   </div>
-                </div>
-                <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
-                  {isLoading ? "Загрузка..." : "Создать аккаунт"}
-                </Button>
-              </form>
-            </TabsContent>
-          </Tabs>
+                  <div className="space-y-2">
+                    <Label htmlFor="signup-password" className="text-zinc-400 ml-1">Пароль</Label>
+                    <div className="relative">
+                      <Input 
+                        id="signup-password" 
+                        type={showPassword ? "text" : "password"} 
+                        className="bg-zinc-900 border-zinc-800 focus-visible:ring-primary rounded-xl h-12 text-white pr-10"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-primary transition-colors"
+                      >
+                        {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                      </button>
+                    </div>
+                  </div>
+                  <Button type="submit" className="w-full bg-primary hover:bg-primary/90 text-white font-black h-12 rounded-xl text-lg mt-4 transition-all active:scale-95" disabled={isLoading}>
+                    {isLoading ? "Загрузка..." : "Создать аккаунт"}
+                  </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
+          )}
 
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
