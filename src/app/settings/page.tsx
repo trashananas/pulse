@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, useRef } from 'react';
@@ -91,18 +90,17 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-[1350px] mx-auto w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 max-w-[700px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 border-b px-4 h-14 flex items-center">
           <h1 className="text-xl font-black">Настройки</h1>
         </header>
 
         <div className="p-0">
-          {/* Image Upload Section */}
           <div className="relative mb-16">
             <div className="h-32 w-full bg-muted relative group overflow-hidden">
               {formData.coverImageUrl ? (

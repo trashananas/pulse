@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useParams } from 'next/navigation';
@@ -16,9 +15,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import Link from 'next/link';
 
-/**
- * Компонент для отображения пользователя в списке (подписчики/подписки)
- */
 const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => void }) => {
   const db = useFirestore();
   const userRef = useMemoFirebase(() => doc(db, 'users', userId), [db, userId]);
@@ -59,7 +55,6 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
-  // 1. Поиск по хэндлу или ID
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !isHandle) return null;
     return query(collection(db, 'users'), where('username', '==', rawParam), limit(1));
@@ -75,7 +70,6 @@ export default function ProfilePage() {
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
-  // Списки подписчиков и подписок
   const followersQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
     return query(collection(db, 'users', resolvedProfileId, 'followers'), limit(100));
@@ -89,7 +83,6 @@ export default function ProfilePage() {
   const { data: followersList } = useCollection(followersQuery);
   const { data: followingList } = useCollection(followingListQuery);
 
-  // Состояние подписки текущего пользователя
   const followRef = useMemoFirebase(() => {
     if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return null;
     return doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
@@ -120,7 +113,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Посты
   const userPostsQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
     return query(collection(db, 'posts'), where('authorId', '==', resolvedProfileId), limit(50));
@@ -193,12 +185,12 @@ export default function ProfilePage() {
   const mediaFeed = combinedFeed.filter(p => p.imageUrl);
 
   return (
-    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-7xl mx-auto w-full">
+    <div className="flex justify-center h-screen overflow-hidden bg-background text-foreground max-w-[1350px] mx-auto w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[600px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 max-w-[700px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/60 backdrop-blur-xl z-40 border-b border-border/50 px-4 h-14 flex items-center gap-6">
           <Link href="/" className="p-2 hover:bg-accent/20 rounded-full transition-colors">
             <ArrowLeft size={20} />
@@ -347,7 +339,7 @@ export default function ProfilePage() {
                   <PostCard key={item.id} post={item.postData || item} />
                 ))
               ) : (
-                <div className="p-12 text-center text-muted-foreground">Вы еще не ставили лайки</div>
+                <div className="p-12 text-center text-muted-foreground">Вы еще не ставали лайки</div>
               )}
             </TabsContent>
           </Tabs>

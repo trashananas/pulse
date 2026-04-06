@@ -13,11 +13,6 @@ import { collection, query, limit, orderBy, doc, serverTimestamp, increment, sta
 import { Search as SearchIcon, History, TrendingUp, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/**
- * Алгоритм социального поиска (Weighted Scoring Algorithm)
- * @param posts Список всех постов для поиска
- * @param searchTerm Запрос пользователя
- */
 const searchAlgorithm = (posts: any[], searchTerm: string) => {
   const query = searchTerm.trim().toLowerCase();
   if (!query) return [];
@@ -67,14 +62,12 @@ export default function Explore() {
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Синхронизация с URL при переходе из сайдбара
   useEffect(() => {
     if (queryFromUrl) {
       setSearchTerm(queryFromUrl);
     }
   }, [queryFromUrl]);
 
-  // 1. Глобальные популярные запросы (подсказки)
   const suggestionsQuery = useMemoFirebase(() => {
     if (!db || searchTerm.length < 3) return null;
     const lowerTerm = searchTerm.toLowerCase().trim();
@@ -87,7 +80,6 @@ export default function Explore() {
     );
   }, [db, searchTerm]);
 
-  // 2. Личная история поиска
   const historyQuery = useMemoFirebase(() => {
     if (!db || !user || searchTerm.length >= 3) return null;
     return query(
@@ -100,7 +92,6 @@ export default function Explore() {
   const { data: globalSuggestions } = useCollection(suggestionsQuery);
   const { data: searchHistory } = useCollection(historyQuery);
 
-  // Дедупликация истории на клиенте
   const uniqueSearchHistory = useMemo(() => {
     if (!searchHistory) return [];
     const seen = new Set();
@@ -109,10 +100,9 @@ export default function Explore() {
       if (seen.has(normalized)) return false;
       seen.add(normalized);
       return true;
-    }).slice(0, 5); // Показываем только топ-5 уникальных
+    }).slice(0, 5);
   }, [searchHistory]);
 
-  // Запрос всех постов для клиентского ранжирования
   const allPostsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'posts'), limit(200));
@@ -120,7 +110,6 @@ export default function Explore() {
 
   const { data: allPosts, isLoading } = useCollection(allPostsQuery);
 
-  // Применяем алгоритм
   const filteredPosts = useMemo(() => {
     return searchAlgorithm(allPosts || [], searchTerm);
   }, [allPosts, searchTerm]);
@@ -131,7 +120,6 @@ export default function Explore() {
     const finalTerm = term.trim().toLowerCase();
     const termId = finalTerm.replace(/\s+/g, '_');
 
-    // 1. Записываем в глобальные поиски
     const globalSearchRef = doc(db, 'searches', termId);
     setDocumentNonBlocking(globalSearchRef, {
       term: finalTerm,
@@ -139,7 +127,6 @@ export default function Explore() {
       lastSearchedAt: serverTimestamp()
     }, { merge: true });
 
-    // 2. Записываем в личную историю
     const historyDocRef = doc(db, 'users', user.uid, 'search_history', termId);
     setDocumentNonBlocking(historyDocRef, {
       term: finalTerm,
@@ -161,12 +148,12 @@ export default function Explore() {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground max-w-[1350px] mx-auto w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
         <Navigation />
       </div>
 
-      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 max-w-[700px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 p-4 border-b">
           <div className="relative group" ref={containerRef}>
             <IconSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
@@ -179,7 +166,6 @@ export default function Explore() {
               className="pl-12 h-11 bg-accent/50 border-none rounded-full focus-visible:ring-1 focus-visible:ring-primary"
             />
 
-            {/* Выпадающий список предложений */}
             {isFocused && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl z-50 overflow-hidden">
                 {searchTerm.length < 3 ? (
