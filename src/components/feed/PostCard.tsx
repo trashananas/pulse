@@ -155,11 +155,11 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
         );
       }
       if (part.startsWith('@')) {
-        const handle = part.slice(1).replace(/[.,!?;:]/g, '');
+        const handle = part.replace(/[.,!?;:]/g, '');
         return (
           <Link 
             key={i} 
-            href={`/explore?q=${encodeURIComponent('@' + handle)}`} 
+            href={`/profile/${handle}`} 
             onClick={(e) => e.stopPropagation()}
             className="text-primary hover:underline font-medium"
           >

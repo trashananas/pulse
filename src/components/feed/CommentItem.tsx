@@ -56,11 +56,11 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
         );
       }
       if (part.startsWith('@')) {
-        const handle = part.slice(1).replace(/[.,!?;:]/g, '');
+        const handle = part.replace(/[.,!?;:]/g, '');
         return (
           <Link 
             key={i} 
-            href={`/explore?q=${encodeURIComponent('@' + handle)}`} 
+            href={`/profile/${handle}`} 
             onClick={(e) => e.stopPropagation()}
             className="text-primary hover:underline font-medium"
           >
@@ -92,8 +92,6 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
     if (!user || !replyText.trim() || !db) return;
     setIsSubmitting(true);
 
-    // В реальном приложении здесь стоит также подтягивать актуальный профиль, 
-    // но для краткости используем пропсы если они есть
     const replyData = {
       postId,
       parentReplyId: commentId,

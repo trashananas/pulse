@@ -16,34 +16,47 @@ import Link from 'next/link';
 
 export default function ProfilePage() {
   const params = useParams();
-  const profileId = params?.username as string;
+  const rawParam = params?.username as string;
+  const isHandle = rawParam?.startsWith('@');
+  
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
 
+  // 1. Если передан хэндл (@tag), ищем пользователя по полю username
+  const usernameQuery = useMemoFirebase(() => {
+    if (!db || !isHandle) return null;
+    return query(collection(db, 'users'), where('username', '==', rawParam), limit(1));
+  }, [db, rawParam, isHandle]);
+
+  const { data: usersByHandle, isLoading: isSearchingHandle } = useCollection(usernameQuery);
+  
+  // Определяем реальный ID пользователя (либо из URL, либо из результата поиска по хэндлу)
+  const resolvedProfileId = isHandle ? usersByHandle?.[0]?.id : rawParam;
+
   const userRef = useMemoFirebase(() => {
-    if (!db || !profileId) return null;
-    return doc(db, 'users', profileId);
-  }, [db, profileId]);
+    if (!db || !resolvedProfileId) return null;
+    return doc(db, 'users', resolvedProfileId);
+  }, [db, resolvedProfileId]);
 
   const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
 
   // Состояние подписки
   const followRef = useMemoFirebase(() => {
-    if (!db || !currentUser || !profileId || currentUser.uid === profileId) return null;
-    return doc(db, 'users', currentUser.uid, 'following', profileId);
-  }, [db, currentUser, profileId]);
+    if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return null;
+    return doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
+  }, [db, currentUser, resolvedProfileId]);
 
   const { data: followDoc } = useDoc(followRef);
   const isFollowing = !!followDoc;
 
   const handleFollow = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!db || !currentUser || !profileId || currentUser.uid === profileId) return;
+    if (!db || !currentUser || !resolvedProfileId || currentUser.uid === resolvedProfileId) return;
 
-    const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', profileId);
-    const targetFollowersRef = doc(db, 'users', profileId, 'followers', currentUser.uid);
+    const myFollowingRef = doc(db, 'users', currentUser.uid, 'following', resolvedProfileId);
+    const targetFollowersRef = doc(db, 'users', resolvedProfileId, 'followers', currentUser.uid);
     const myProfileRef = doc(db, 'users', currentUser.uid);
-    const targetProfileRef = doc(db, 'users', profileId);
+    const targetProfileRef = doc(db, 'users', resolvedProfileId);
 
     if (isFollowing) {
       deleteDocumentNonBlocking(myFollowingRef);
@@ -60,39 +73,39 @@ export default function ProfilePage() {
 
   // 1. Посты и репосты
   const userPostsQuery = useMemoFirebase(() => {
-    if (!db || !profileId) return null;
+    if (!db || !resolvedProfileId) return null;
     return query(
       collection(db, 'posts'), 
-      where('authorId', '==', profileId),
+      where('authorId', '==', resolvedProfileId),
       limit(50)
     );
-  }, [db, profileId]);
+  }, [db, resolvedProfileId]);
 
   const repostsQuery = useMemoFirebase(() => {
-    if (!db || !profileId) return null;
+    if (!db || !resolvedProfileId) return null;
     return query(
-      collection(db, 'users', profileId, 'reposted_posts'),
+      collection(db, 'users', resolvedProfileId, 'reposted_posts'),
       limit(50)
     );
-  }, [db, profileId]);
+  }, [db, resolvedProfileId]);
 
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
   const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
 
   // 2. Лайки
   const likesQuery = useMemoFirebase(() => {
-    if (!db || !profileId) return null;
+    if (!db || !resolvedProfileId) return null;
     return query(
-      collection(db, 'users', profileId, 'liked_posts'), 
+      collection(db, 'users', resolvedProfileId, 'liked_posts'), 
       orderBy('createdAt', 'desc'),
       limit(50)
     );
-  }, [db, profileId]);
+  }, [db, resolvedProfileId]);
   const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
-  const isOwnProfile = currentUser?.uid === profileId;
+  const isOwnProfile = currentUser?.uid === resolvedProfileId;
 
-  if (isAuthLoading || isProfileLoading) {
+  if (isAuthLoading || isProfileLoading || isSearchingHandle) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
@@ -100,17 +113,29 @@ export default function ProfilePage() {
     );
   }
 
+  if (!profileData && !isProfileLoading) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4">
+        <h1 className="text-4xl font-black italic mb-4">404</h1>
+        <p className="text-muted-foreground mb-8">Пользователь не найден</p>
+        <Link href="/">
+          <Button className="rounded-full px-8">На главную</Button>
+        </Link>
+      </div>
+    );
+  }
+
   const displayUser = {
-    displayName: profileData?.displayName || (isOwnProfile ? (currentUser?.displayName || currentUser?.email?.split('@')[0]) : 'Пользователь'),
-    username: profileData?.username || `@${(profileData?.email || currentUser?.email)?.split('@')[0] || 'user'}`,
+    displayName: profileData?.displayName || 'Пользователь',
+    username: profileData?.username || `@${profileData?.email?.split('@')[0] || 'user'}`,
     bio: profileData?.bio || '',
     location: profileData?.city || '',
     website: profileData?.website || '',
     joinedDate: profileData?.createdAt ? new Date(profileData.createdAt).toLocaleDateString('ru-RU') : 'недавно',
     followers: profileData?.followerCount || 0,
     following: profileData?.followingCount || 0,
-    avatarUrl: profileData?.avatarUrl || (isOwnProfile ? currentUser?.photoURL : null) || '',
-    coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${profileId}/800/200`,
+    avatarUrl: profileData?.avatarUrl || '',
+    coverImageUrl: profileData?.coverImageUrl || `https://picsum.photos/seed/${resolvedProfileId}/800/200`,
   };
 
   const getTime = (date: any) => {
