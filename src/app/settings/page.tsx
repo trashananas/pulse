@@ -90,7 +90,7 @@ export default function SettingsPage() {
     { icon: User, label: 'Ваша учетная запись', desc: 'Информация об аккаунте', href: `/profile/${user?.uid}` },
     { icon: Lock, label: 'Безопасность', desc: 'Пароль и доступ', href: '#' },
     { icon: Bell, label: 'Уведомления', desc: 'Настройка оповещений', href: '/notifications' },
-    { icon: Shield, label: 'Конфиденциальность', desc: 'Кто видит ваши данные', href: '#' },
+    { icon: Shield, label: 'Конфиденциальность', desc: 'Кто видит ваши данные', href: '/settings/privacy' },
   ];
 
   return (
@@ -228,7 +228,7 @@ export default function SettingsPage() {
         </div>
       </main>
 
-      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0">
+      <div className="hidden lg:flex w-80 xl:w-96 flex-shrink-0 border-l border-border/50">
         <RightSidebar />
       </div>
 
