@@ -3,12 +3,32 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // Вспомогательные функции
     function signedIn() {
       return request.auth != null;
     }
     
     function isOwner(userId) {
       return signedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isVerified() {
+      return signedIn() && getUserData(request.auth.uid).get('isVerified', false) == true;
+    }
+
+    function isMuted() {
+      if (!signedIn()) return false;
+      let userData = getUserData(request.auth.uid);
+      if (userData.get('isVerified', false) == true) return false;
+      
+      // Проверяем возраст аккаунта (24 часа)
+      let createdAt = userData.get('createdAt', request.time);
+      let accountAge = request.time - timestamp(createdAt);
+      return accountAge > duration.value(24, 'h');
     }
 
     match /users/{userId} {
@@ -40,13 +60,14 @@ service cloud.firestore {
       }
       match /reposted_posts/{id} {
         allow read: if true;
-        allow write: if signedIn();
+        allow write: if isOwner(userId) && !isMuted();
       }
     }
 
     match /posts/{postId} {
       allow read: if true;
-      allow create, update: if signedIn();
+      allow create: if signedIn() && !isMuted();
+      allow update: if signedIn();
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
       match /likes/{userId} {
@@ -55,11 +76,11 @@ service cloud.firestore {
       }
       match /reposts/{userId} {
         allow read: if true;
-        allow write: if signedIn() && request.auth.uid == userId;
+        allow write: if signedIn() && request.auth.uid == userId && !isMuted();
       }
       match /replies/{replyId} {
         allow read: if true;
-        allow write: if signedIn();
+        allow write: if signedIn() && !isMuted();
         
         match /likes/{userId} {
           allow read: if true;
@@ -77,15 +98,15 @@ service cloud.firestore {
     }
 
     match /conversations/{conversationId} {
-      allow read: if signedIn() && request.auth.uid in resource.data.participantIds;
-      allow create: if signedIn();
-      // Позволяем обновлять статус только участникам
-      allow update: if signedIn() && request.auth.uid in resource.data.participantIds;
+      // Разрешаем чтение и список, если пользователь является участником
+      allow read: if signedIn() && (request.auth.uid in resource.data.get('participantIds', []));
+      // Запрещаем создавать новые диалоги (писать первым), если аккаунт в муте
+      allow create: if signedIn() && !isMuted();
+      allow update: if signedIn() && (request.auth.uid in resource.data.get('participantIds', []));
       
       match /messages/{messageId} {
-        allow read: if signedIn() && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds;
-        // Ограничение: если статус pending, писать может только тот, кто еще не писал, или если лимит в 1 сообщение не превышен (упрощенно на клиенте)
-        allow create: if signedIn();
+        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('participantIds', []));
+        allow create: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('participantIds', []));
       }
     }
   }
