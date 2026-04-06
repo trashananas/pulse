@@ -3,7 +3,7 @@
 
 import { useParams } from 'next/navigation';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, setDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, query, where, doc, collectionGroup, orderBy, serverTimestamp, increment, limit } from 'firebase/firestore';
+import { collection, query, where, doc, orderBy, serverTimestamp, increment, limit } from 'firebase/firestore';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -79,18 +79,7 @@ export default function ProfilePage() {
   const { data: userPosts, isLoading: isPostsLoading } = useCollection(userPostsQuery);
   const { data: reposts, isLoading: isRepostsLoading } = useCollection(repostsQuery);
 
-  // 2. Ответы (через collectionGroup)
-  const repliesQuery = useMemoFirebase(() => {
-    if (!db || !profileId) return null;
-    return query(
-      collectionGroup(db, 'replies'),
-      where('authorId', '==', profileId),
-      limit(50)
-    );
-  }, [db, profileId]);
-  const { data: userReplies, isLoading: isRepliesLoading } = useCollection(repliesQuery);
-
-  // 3. Лайки
+  // 2. Лайки
   const likesQuery = useMemoFirebase(() => {
     if (!db || !profileId) return null;
     return query(
@@ -241,7 +230,6 @@ export default function ProfilePage() {
           <Tabs defaultValue="posts" className="w-full">
             <TabsList className="w-full rounded-none bg-transparent h-12 p-0 border-b border-border/30">
               <TabsTrigger value="posts" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold">Посты</TabsTrigger>
-              <TabsTrigger value="replies" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Ответы</TabsTrigger>
               <TabsTrigger value="media" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Медиа</TabsTrigger>
               <TabsTrigger value="likes" className="flex-1 rounded-none data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-4 border-primary h-full font-bold text-muted-foreground data-[state=active]:text-foreground">Лайки</TabsTrigger>
             </TabsList>
@@ -255,18 +243,6 @@ export default function ProfilePage() {
                 ))
               ) : (
                 <div className="p-12 text-center text-muted-foreground">Здесь пока пусто</div>
-              )}
-            </TabsContent>
-
-            <TabsContent value="replies" className="mt-0 divide-y divide-border/30">
-              {isRepliesLoading ? (
-                <div className="p-8 text-center text-muted-foreground animate-pulse">Загрузка ответов...</div>
-              ) : userReplies && userReplies.length > 0 ? (
-                userReplies.map((reply) => (
-                  <PostCard key={reply.id} post={reply} />
-                ))
-              ) : (
-                <div className="p-12 text-center text-muted-foreground">Вы еще не отвечали на посты</div>
               )}
             </TabsContent>
 
