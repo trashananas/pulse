@@ -34,11 +34,12 @@ export function initializeFirebase() {
 
 export function getSdks(firebaseApp: FirebaseApp) {
   // В некоторых средах (например, Cloud Workstations) gRPC может блокироваться.
-  // Использование Long Polling решает проблему Connection Failed / Unavailable.
+  // Использование Long Polling и отключение Streams решает проблему Connection Failed / Unavailable.
   let firestore;
   try {
     firestore = initializeFirestore(firebaseApp, {
       experimentalForceLongPolling: true,
+      useFetchStreams: false,
     });
   } catch (e) {
     // Если Firestore уже инициализирован, используем существующий экземпляр

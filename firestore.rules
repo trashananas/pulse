@@ -11,9 +11,9 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
-    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск / list на корне) ---
+    // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP ---
     // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы collectionGroup запросов.
-    // Разрешаем list для всех элементов, чтобы вкладки в профиле (Ответы, Лайки) работали.
+    // Это исправляет ошибку FirebaseError: Missing or insufficient permissions при list на "/"
     
     match /{path=**}/replies/{id} {
       allow read, list: if true;
@@ -126,4 +126,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v45-collection-group-fix-long-polling
+// Deployment ID: 2024-05-24-v48-final-group-query-fix
