@@ -1,11 +1,11 @@
 
 "use client"
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Check, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function DeleteConfirmationPage() {
@@ -23,14 +23,15 @@ export default function DeleteConfirmationPage() {
     setSelectedCells(newSelected);
   };
 
-  const { timeRemaining, formattedTime } = useMemo(() => {
+  const { formattedTime } = useMemo(() => {
     const count = selectedCells.size;
-    if (count < 51) return { timeRemaining: null, formattedTime: "Недостаточно полей" };
+    if (count < 51) return { formattedTime: "Недостаточно полей" };
 
     let totalMinutes = 0;
     if (count <= 74) {
-      // 51 = 24h, 74 = 1h. Linear 1h per step.
-      totalMinutes = (24 - (count - 51)) * 60;
+      // 51 = 24h (1440m), 74 = 1h (60m)
+      // Linear decrease: (1440 - 60) / (74 - 51) = 1380 / 23 = 60 minutes per step
+      totalMinutes = 1440 - (count - 51) * 60;
     } else if (count === 75) totalMinutes = 40;
     else if (count === 76) totalMinutes = 30;
     else if (count === 77) totalMinutes = 27;
@@ -51,12 +52,16 @@ export default function DeleteConfirmationPage() {
     if (minutes > 0 || hours > 0) str += `${minutes}м `;
     if (seconds > 0 || (hours === 0 && minutes === 0)) str += `${seconds}с`;
     
-    return { timeRemaining: totalMinutes, formattedTime: str.trim() };
+    return { formattedTime: str.trim() };
   }, [selectedCells]);
 
   const handleNext = () => {
     if (selectedCells.size < 51) {
-      toast({ title: "Мы рады, что вы передумали!", description: "Удаление отменено." });
+      toast({ 
+        title: "Мы рады, что вы передумали!", 
+        description: "Удаление отменено. Вы выбрали слишком мало полей.",
+        variant: "default"
+      });
       router.push('/');
       return;
     }
@@ -73,8 +78,8 @@ export default function DeleteConfirmationPage() {
       <div className="max-w-md w-full space-y-8 text-center">
         <div className="space-y-2">
           <h1 className="text-4xl font-black italic tracking-tighter text-destructive uppercase">Вы уверены?</h1>
-          <p className="text-zinc-400 text-sm leading-relaxed">
-            Выберите хотя бы 51 поле. Чем больше полей вы выберете, тем быстрее ваш аккаунт будет удален.
+          <p className="text-zinc-400 text-sm leading-relaxed px-4">
+            Выберите хотя бы <span className="text-white font-bold">51 поле</span>. Чем больше полей вы выберете, тем быстрее ваш аккаунт будет удален.
           </p>
         </div>
 
@@ -97,14 +102,14 @@ export default function DeleteConfirmationPage() {
           </div>
         </div>
 
-        <div className="flex justify-between items-center px-2">
+        <div className="flex justify-between items-center px-4 bg-zinc-950 py-4 rounded-2xl border border-zinc-800">
           <div className="text-left">
-            <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest">Выбрано</p>
-            <p className="text-2xl font-black text-primary">{selectedCells.size} / 100</p>
+            <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Выбрано</p>
+            <p className="text-2xl font-black text-primary">{selectedCells.size} <span className="text-sm text-zinc-600">/ 100</span></p>
           </div>
           <div className="text-right">
-            <p className="text-xs text-zinc-500 font-bold uppercase tracking-widest">Времени осталось</p>
-            <p className="text-2xl font-black text-destructive">{formattedTime}</p>
+            <p className="text-[10px] text-zinc-500 font-bold uppercase tracking-widest">Удаление через</p>
+            <p className="text-xl font-black text-destructive">{formattedTime}</p>
           </div>
         </div>
 
