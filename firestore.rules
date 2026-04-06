@@ -16,18 +16,28 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(userId)).data;
     }
 
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
     function isVerified() {
-      return signedIn() && getUserData(request.auth.uid).get('isVerified', false) == true;
+      return signedIn() && userExists(request.auth.uid) && getUserData(request.auth.uid).get('isVerified', false) == true;
     }
 
     function isMuted() {
       if (!signedIn()) return false;
+      if (!userExists(request.auth.uid)) return false;
+      
       let userData = getUserData(request.auth.uid);
       if (userData.get('isVerified', false) == true) return false;
       
       // Проверяем возраст аккаунта (24 часа)
-      let createdAt = userData.get('createdAt', request.time);
-      let accountAge = request.time - timestamp(createdAt);
+      // Если createdAt нет, считаем аккаунт новым (не замученным)
+      let createdAtStr = userData.get('createdAt', '');
+      if (createdAtStr == '') return false;
+      
+      let createdAt = timestamp(createdAtStr);
+      let accountAge = request.time - createdAt;
       return accountAge > duration.value(24, 'h');
     }
 
@@ -98,15 +108,17 @@ service cloud.firestore {
     }
 
     match /conversations/{conversationId} {
-      // Разрешаем чтение и список, если пользователь является участником
-      allow read: if signedIn() && (request.auth.uid in resource.data.get('participantIds', []));
-      // Запрещаем создавать новые диалоги (писать первым), если аккаунт в муте
-      allow create: if signedIn() && !isMuted();
-      allow update: if signedIn() && (request.auth.uid in resource.data.get('participantIds', []));
+      // Для list запросов (через array-contains в коде)
+      allow read: if signedIn() && (request.auth.uid in resource.data.participantIds);
+      
+      allow create: if signedIn() && !isMuted() && (request.auth.uid in request.resource.data.participantIds);
+      
+      allow update: if signedIn() && (request.auth.uid in resource.data.participantIds);
       
       match /messages/{messageId} {
-        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('participantIds', []));
-        allow create: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.get('participantIds', []));
+        // Проверяем членство в родительском документе
+        allow read: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds);
+        allow create: if signedIn() && (request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds);
       }
     }
   }
