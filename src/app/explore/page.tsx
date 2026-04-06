@@ -1,7 +1,8 @@
 
 "use client"
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -9,18 +10,72 @@ import { Input } from '@/components/ui/input';
 import { IconSearch } from '@/components/icons/CustomIcons';
 import { PostCard } from '@/components/feed/PostCard';
 import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
-import { collection, query, limit, orderBy, where, doc, serverTimestamp, increment, startAt, endAt } from 'firebase/firestore';
-import { Search as SearchIcon, History, TrendingUp } from 'lucide-react';
+import { collection, query, limit, orderBy, doc, serverTimestamp, increment, startAt, endAt } from 'firebase/firestore';
+import { Search as SearchIcon, History, TrendingUp, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+/**
+ * Алгоритм социального поиска (Weighted Scoring Algorithm)
+ * @param posts Список всех постов для поиска
+ * @param searchTerm Запрос пользователя
+ */
+const searchAlgorithm = (posts: any[], searchTerm: string) => {
+  const query = searchTerm.trim().toLowerCase();
+  if (!query) return [];
+
+  const queryWords = query.split(/\s+/).filter(w => w.length > 1);
+
+  return posts.map(post => {
+    let score = 0;
+    const text = (post.text || '').toLowerCase();
+    const name = (post.authorName || '').toLowerCase();
+    const handle = (post.authorHandle || '').toLowerCase();
+
+    // 1. Прямое совпадение всей фразы (высший приоритет)
+    if (text.includes(query)) score += 100;
+    if (name.includes(query)) score += 60;
+    if (handle.includes(query)) score += 80;
+
+    // 2. Совпадение по отдельным словам из запроса
+    queryWords.forEach(word => {
+      if (text.includes(word)) score += 20;
+      if (name.includes(word)) score += 10;
+      if (handle.includes(word)) score += 15;
+    });
+
+    // 3. Совпадение по тегам (если есть в объекте)
+    if (post.tags && Array.isArray(post.tags)) {
+      post.tags.forEach((tag: string) => {
+        const t = tag.toLowerCase();
+        if (t === query || t === query.replace('#', '')) score += 150;
+        if (queryWords.some(w => t.includes(w))) score += 30;
+      });
+    }
+
+    return { ...post, _searchScore: score };
+  })
+  .filter(post => post._searchScore > 0)
+  .sort((a, b) => b._searchScore - a._searchScore);
+};
 
 export default function Explore() {
   const { user } = useUser();
   const db = useFirestore();
+  const searchParams = useSearchParams();
+  const queryFromUrl = searchParams.get('q') || '';
+
   const [searchTerm, setSearchTerm] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // 1. Глобальные популярные запросы (для предложений >= 3 символов)
+  // Синхронизация с URL при переходе из сайдбара
+  useEffect(() => {
+    if (queryFromUrl) {
+      setSearchTerm(queryFromUrl);
+    }
+  }, [queryFromUrl]);
+
+  // 1. Глобальные популярные запросы (подсказки)
   const suggestionsQuery = useMemoFirebase(() => {
     if (!db || searchTerm.length < 3) return null;
     const lowerTerm = searchTerm.toLowerCase();
@@ -33,7 +88,7 @@ export default function Explore() {
     );
   }, [db, searchTerm]);
 
-  // 2. Личная история поиска (для предложений < 3 символов)
+  // 2. Личная история поиска
   const historyQuery = useMemoFirebase(() => {
     if (!db || !user || searchTerm.length >= 3) return null;
     return query(
@@ -46,19 +101,18 @@ export default function Explore() {
   const { data: globalSuggestions } = useCollection(suggestionsQuery);
   const { data: searchHistory } = useCollection(historyQuery);
 
-  // Запрос всех постов для фильтрации
-  const postsQuery = useMemoFirebase(() => {
+  // Запрос всех постов для клиентского ранжирования (в MVP этого достаточно)
+  const allPostsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    return query(collection(db, 'posts'), limit(100));
+    return query(collection(db, 'posts'), limit(200));
   }, [db]);
 
-  const { data: posts, isLoading } = useCollection(postsQuery);
+  const { data: allPosts, isLoading } = useCollection(allPostsQuery);
 
-  const filteredPosts = posts?.filter(post => 
-    post.text?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    post.authorName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    post.authorHandle?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  // Применяем алгоритм
+  const filteredPosts = useMemo(() => {
+    return searchAlgorithm(allPosts || [], searchTerm);
+  }, [allPosts, searchTerm]);
 
   const handleSearchSubmit = (term: string) => {
     if (!term.trim() || !db || !user) return;
@@ -66,7 +120,7 @@ export default function Explore() {
     const finalTerm = term.trim();
     const termId = finalTerm.toLowerCase().replace(/\s+/g, '_');
 
-    // 1. Записываем в глобальные поиски (Searches)
+    // 1. Записываем в глобальные поиски
     const globalSearchRef = doc(db, 'searches', termId);
     setDocumentNonBlocking(globalSearchRef, {
       term: finalTerm,
@@ -74,7 +128,7 @@ export default function Explore() {
       lastSearchedAt: serverTimestamp()
     }, { merge: true });
 
-    // 2. Записываем в личную историю (History)
+    // 2. Записываем в личную историю
     const historyRef = collection(db, 'users', user.uid, 'search_history');
     addDocumentNonBlocking(historyRef, {
       term: finalTerm,
@@ -85,7 +139,6 @@ export default function Explore() {
     setIsFocused(false);
   };
 
-  // Закрытие выпадающего списка при клике вне его
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -107,7 +160,7 @@ export default function Explore() {
           <div className="relative group" ref={containerRef}>
             <IconSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
             <Input 
-              placeholder="Поиск в Пульсе" 
+              placeholder="Поиск постов, людей, тегов..." 
               value={searchTerm}
               onFocus={() => setIsFocused(true)}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -121,7 +174,7 @@ export default function Explore() {
                 {searchTerm.length < 3 ? (
                   <div className="p-2">
                     <h3 className="px-4 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                      <History size={14} /> История поиска
+                      <History size={14} /> Ваша история
                     </h3>
                     {searchHistory && searchHistory.length > 0 ? (
                       searchHistory.map((item) => (
@@ -135,13 +188,13 @@ export default function Explore() {
                         </button>
                       ))
                     ) : (
-                      <p className="px-4 py-3 text-sm text-muted-foreground italic">Истории пока нет</p>
+                      <p className="px-4 py-3 text-sm text-muted-foreground italic">История пока пуста</p>
                     )}
                   </div>
                 ) : (
                   <div className="p-2">
                     <h3 className="px-4 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                      <TrendingUp size={14} /> Популярные запросы
+                      <TrendingUp size={14} /> Рекомендации
                     </h3>
                     {globalSuggestions && globalSuggestions.length > 0 ? (
                       globalSuggestions.map((item) => (
@@ -170,33 +223,37 @@ export default function Explore() {
           </div>
         </header>
 
-        <div className="border-b px-4 py-8 bg-accent/5">
-          <h2 className="text-2xl font-black mb-4 tracking-tighter italic">Актуальные темы</h2>
-          <div className="space-y-4">
-            {posts && posts.length > 0 ? (
-              // Здесь можно выводить теги из базы
-              <p className="text-muted-foreground text-sm italic">Тренды формируются на основе активности...</p>
-            ) : (
-              <p className="text-muted-foreground text-sm">Здесь будут отображаться актуальные хэштеги.</p>
-            )}
+        {!searchTerm && (
+          <div className="border-b px-4 py-12 bg-accent/5 flex flex-col items-center text-center">
+            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mb-6">
+              <Sparkles className="text-primary" size={32} />
+            </div>
+            <h2 className="text-3xl font-black mb-2 tracking-tighter italic">Найдите что-то новое</h2>
+            <p className="text-muted-foreground max-w-sm">Ищите по ключевым словам, именам пользователей или популярным темам в Пульсе.</p>
           </div>
-        </div>
+        )}
 
         <div className="flex flex-col">
           {isLoading ? (
             <div className="p-8 text-center text-muted-foreground animate-pulse">Поиск постов...</div>
-          ) : filteredPosts.length > 0 ? (
-            filteredPosts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))
-          ) : (
+          ) : searchTerm && filteredPosts.length > 0 ? (
+            <div className="flex flex-col">
+              <div className="px-4 py-3 bg-accent/10 border-b border-border/30 text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                Результаты поиска: {filteredPosts.length}
+              </div>
+              {filteredPosts.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          ) : searchTerm ? (
             <div className="p-12 text-center text-muted-foreground flex flex-col items-center gap-4">
                <div className="w-16 h-16 bg-accent/20 rounded-full flex items-center justify-center">
                 <SearchIcon size={32} className="text-muted-foreground" />
               </div>
-              <p>{searchTerm ? "Ничего не найдено" : "Начните вводить текст для поиска"}</p>
+              <h3 className="text-xl font-bold text-foreground">Ничего не найдено</h3>
+              <p className="max-w-xs">Попробуйте изменить запрос или поискать более общие термины.</p>
             </div>
-          )}
+          ) : null}
         </div>
       </main>
 
