@@ -12,7 +12,8 @@ service cloud.firestore {
     }
 
     // --- 1. ПРАВИЛА ДЛЯ COLLECTION GROUP (Глобальный поиск / list на корне) ---
-    // КРИТИЧЕСКИ ВАЖНО: Эти правила должны быть на верхнем уровне для работы collectionGroup запросов.
+    // Эти правила ДОЛЖНЫ быть на верхнем уровне для работы collectionGroup запросов.
+    // Разрешаем list для всех элементов, чтобы вкладки в профиле (Ответы, Лайки) работали.
     
     match /{path=**}/replies/{id} {
       allow read, list: if true;
@@ -74,7 +75,7 @@ service cloud.firestore {
       allow read, list: if true;
       allow create: if signedIn();
       
-      // Разрешаем обновление счетчиков всем, контента - только автору
+      // Разрешаем обновление счетчиков всем авторизованным, контента - только автору
       allow update: if signedIn() && (
         isOwner(resource.data.authorId) || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['replyCount', 'likeCount', 'repostCount', 'repliesCount'])
@@ -99,6 +100,11 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasAny(['likeCount', 'repliesCount'])
         );
         allow delete: if signedIn() && (isOwner(resource.data.authorId) || isOwner(get(/databases/$(database)/documents/posts/$(postId)).data.authorId));
+        
+        match /likes/{userId} {
+          allow read, list: if true;
+          allow write: if isOwner(userId);
+        }
       }
     }
 
@@ -120,4 +126,4 @@ service cloud.firestore {
     }
   }
 }
-// Deployment ID: 2024-05-24-v35-network-and-list-fix
+// Deployment ID: 2024-05-24-v45-collection-group-fix-long-polling
