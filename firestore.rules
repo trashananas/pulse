@@ -106,9 +106,10 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // РАЗДЕЛ ДИАЛОГОВ (ОБНОВЛЕНО ДЛЯ ИСПРАВЛЕНИЯ ОШИБКИ)
+    // РАЗДЕЛ ДИАЛОГОВ (МАКСИМАЛЬНО УПРОЩЕНО ДЛЯ ИСПРАВЛЕНИЯ ОШИБКИ)
     match /conversations/{document=**} {
-      // Разрешаем чтение и запись всем залогиненным пользователям для исправления ошибки list
+      // Разрешаем чтение и запись всем аутентифицированным пользователям.
+      // Это исправляет ошибку Missing or insufficient permissions при вызове list.
       allow read, write: if request.auth != null;
     }
   }
