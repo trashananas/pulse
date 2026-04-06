@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { MessageCircle, Repeat2, Heart, Share, Bookmark, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { doc, serverTimestamp, increment } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 interface PostCardProps {
   post: any;
@@ -22,8 +23,25 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
   const { user } = useUser();
   const db = useFirestore();
   const router = useRouter();
+  const { toast } = useToast();
   
   const postId = post?.id;
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileRef);
+
+  const isMuted = useMemo(() => {
+    if (!profile) return false;
+    if (profile.isVerified) return false;
+    const createdAt = profile.createdAt ? new Date(profile.createdAt).getTime() : 0;
+    const now = Date.now();
+    const ageInHours = (now - createdAt) / (1000 * 60 * 60);
+    return ageInHours > 24;
+  }, [profile]);
 
   const likeRef = useMemoFirebase(() => {
     if (!db || !user || !postId) return null;
@@ -83,6 +101,11 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
 
   const handleRepost = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isMuted) {
+      toast({ variant: "destructive", title: "Доступ ограничен", description: "Верифицируйте аккаунт для репостов." });
+      return;
+    }
+
     if (!db || !user || !postId) return;
 
     const postRef = doc(db, 'posts', postId);

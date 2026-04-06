@@ -2,7 +2,7 @@
 "use client"
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Navigation } from '@/components/layout/Navigation';
 import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
@@ -11,9 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { doc, collection, query, orderBy, serverTimestamp, limit } from 'firebase/firestore';
-import { ArrowLeft, Send, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowLeft, Send, CheckCircle2, XCircle, Lock } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ConversationPage() {
   const params = useParams();
@@ -21,8 +22,25 @@ export default function ConversationPage() {
   const router = useRouter();
   const { user } = useUser();
   const db = useFirestore();
+  const { toast } = useToast();
   const [newMessage, setNewMessage] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileRef);
+
+  const isMuted = useMemo(() => {
+    if (!profile) return false;
+    if (profile.isVerified) return false;
+    const createdAt = profile.createdAt ? new Date(profile.createdAt).getTime() : 0;
+    const now = Date.now();
+    const ageInHours = (now - createdAt) / (1000 * 60 * 60);
+    return ageInHours > 24;
+  }, [profile]);
 
   const convRef = useMemoFirebase(() => {
     if (!db || !conversationId) return null;
@@ -47,13 +65,18 @@ export default function ConversationPage() {
   }, [messages]);
 
   const handleSendMessage = () => {
+    if (isMuted) {
+      toast({ variant: "destructive", title: "Доступ ограничен", description: "Верифицируйте аккаунт, чтобы писать сообщения." });
+      return;
+    }
+
     if (!newMessage.trim() || !user || !db || !conversation) return;
 
     const isPending = conversation.status === 'pending';
     const isRequestSender = conversation.requestSenderId === user.uid;
 
-    // Если запрос висит и мы — отправитель, мы не можем слать больше одного сообщения
     if (isPending && isRequestSender && messages && messages.length >= 1) {
+      toast({ title: "Ожидайте ответа", description: "Вы можете отправить только одно сообщение до подтверждения запроса." });
       return;
     }
 
@@ -78,7 +101,6 @@ export default function ConversationPage() {
 
   if (isConvLoading) return null;
 
-  const otherParticipantId = conversation?.participantIds?.find((id: string) => id !== user?.uid);
   const isPending = conversation?.status === 'pending';
   const isRequestReceiver = conversation?.requestSenderId !== user?.uid;
   const isRequestSender = conversation?.requestSenderId === user?.uid;
@@ -103,7 +125,19 @@ export default function ConversationPage() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide">
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide relative">
+          {isMuted && (
+            <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex flex-col items-center justify-center text-center p-6 space-y-4">
+               <div className="w-12 h-12 bg-destructive/20 rounded-full flex items-center justify-center">
+                <Lock className="text-destructive" size={24} />
+              </div>
+              <div>
+                <p className="font-black text-lg text-white">ДОСТУП ОГРАНИЧЕН</p>
+                <p className="text-xs text-zinc-300 max-w-xs">Верифицируйте аккаунт в настройках, чтобы продолжить общение.</p>
+              </div>
+            </div>
+          )}
+          
           {messages?.map((msg) => (
             <div 
               key={msg.id} 
@@ -167,11 +201,12 @@ export default function ConversationPage() {
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                  disabled={isMuted}
                   className="flex-1 h-11 bg-accent/30 border-none rounded-full"
                 />
                 <button 
                   onClick={handleSendMessage}
-                  disabled={!newMessage.trim()}
+                  disabled={!newMessage.trim() || isMuted}
                   className="p-3 bg-primary text-white rounded-full hover:bg-primary/90 disabled:opacity-50 transition-all"
                 >
                   <Send size={20} />
