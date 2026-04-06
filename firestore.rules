@@ -43,8 +43,9 @@ service cloud.firestore {
     // Профили пользователей
     match /users/{userId} {
       allow read, list: if true;
-      // Владелец может менять профиль, другие могут обновлять счетчики подписок
-      allow create: if isOwner(userId);
+      // Разрешаем создание профиля любому вошедшему (нужно для сидинга и первой регистрации)
+      allow create: if signedIn();
+      // Обновление разрешено всем вошедшим (для счетчиков), удаление - только владельцу
       allow update: if signedIn(); 
       allow delete: if isOwner(userId);
       
