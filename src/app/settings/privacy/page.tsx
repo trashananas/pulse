@@ -7,7 +7,13 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
 import { useUser, useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -63,6 +69,12 @@ export default function PrivacySettingsPage() {
     });
   };
 
+  const PRIVACY_OPTIONS = [
+    { value: 'everyone', label: 'Все пользователи' },
+    { value: 'followers', label: 'Только мои подписчики' },
+    { value: 'mutual', label: 'Только взаимные подписки' },
+  ];
+
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground w-full max-w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
@@ -81,78 +93,76 @@ export default function PrivacySettingsPage() {
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-primary mb-2">
               <Eye size={24} />
-              <h2 className="text-xl font-black italic">Кто видит ваши лайки</h2>
+              <h2 className="text-xl font-black italic">Видимость лайков</h2>
             </div>
-            <p className="text-sm text-muted-foreground">Выберите, кто может просматривать список постов, которые вам понравились.</p>
-            
-            <RadioGroup 
-              value={settings.privacyLikes} 
-              onValueChange={(val) => setSettings({...settings, privacyLikes: val})}
-              className="space-y-3"
-            >
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="likes-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
-                <RadioGroupItem value="everyone" id="likes-everyone" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="likes-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
-                <RadioGroupItem value="followers" id="likes-followers" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="likes-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
-                <RadioGroupItem value="mutual" id="likes-mutual" />
-              </div>
-            </RadioGroup>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground mb-4">Выберите, кто может просматривать список постов, которые вам понравились.</p>
+              <Select 
+                value={settings.privacyLikes} 
+                onValueChange={(val) => setSettings({...settings, privacyLikes: val})}
+              >
+                <SelectTrigger className="w-full h-12 bg-accent/10 border-border/50 rounded-2xl font-bold">
+                  <SelectValue placeholder="Выберите доступ" />
+                </SelectTrigger>
+                <SelectContent className="bg-zinc-900 border-zinc-800 text-white rounded-xl">
+                  {PRIVACY_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="focus:bg-primary/20 focus:text-primary font-medium">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </section>
 
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-primary mb-2">
               <Users size={24} />
-              <h2 className="text-xl font-black italic">Кто видит ваших подписчиков</h2>
+              <h2 className="text-xl font-black italic">Список подписчиков</h2>
             </div>
-            <RadioGroup 
-              value={settings.privacyFollowers} 
-              onValueChange={(val) => setSettings({...settings, privacyFollowers: val})}
-              className="space-y-3"
-            >
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="followers-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
-                <RadioGroupItem value="everyone" id="followers-everyone" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="followers-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
-                <RadioGroupItem value="followers" id="followers-followers" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="followers-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
-                <RadioGroupItem value="mutual" id="followers-mutual" />
-              </div>
-            </RadioGroup>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground mb-4">Кто может видеть людей, которые подписаны на вас.</p>
+              <Select 
+                value={settings.privacyFollowers} 
+                onValueChange={(val) => setSettings({...settings, privacyFollowers: val})}
+              >
+                <SelectTrigger className="w-full h-12 bg-accent/10 border-border/50 rounded-2xl font-bold">
+                  <SelectValue placeholder="Выберите доступ" />
+                </SelectTrigger>
+                <SelectContent className="bg-zinc-900 border-zinc-800 text-white rounded-xl">
+                  {PRIVACY_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="focus:bg-primary/20 focus:text-primary font-medium">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </section>
 
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-primary mb-2">
               <Users size={24} />
-              <h2 className="text-xl font-black italic">Кто видит ваши подписки</h2>
+              <h2 className="text-xl font-black italic">Список подписок</h2>
             </div>
-            <RadioGroup 
-              value={settings.privacyFollowing} 
-              onValueChange={(val) => setSettings({...settings, privacyFollowing: val})}
-              className="space-y-3"
-            >
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="following-everyone" className="flex-1 cursor-pointer font-bold">Все пользователи</Label>
-                <RadioGroupItem value="everyone" id="following-everyone" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="following-followers" className="flex-1 cursor-pointer font-bold">Только мои подписчики</Label>
-                <RadioGroupItem value="followers" id="following-followers" />
-              </div>
-              <div className="flex items-center justify-between p-4 bg-accent/10 rounded-2xl border border-border/50">
-                <Label htmlFor="following-mutual" className="flex-1 cursor-pointer font-bold">Только взаимные подписки</Label>
-                <RadioGroupItem value="mutual" id="following-mutual" />
-              </div>
-            </RadioGroup>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground mb-4">Кто может видеть людей, на которых подписаны вы.</p>
+              <Select 
+                value={settings.privacyFollowing} 
+                onValueChange={(val) => setSettings({...settings, privacyFollowing: val})}
+              >
+                <SelectTrigger className="w-full h-12 bg-accent/10 border-border/50 rounded-2xl font-bold">
+                  <SelectValue placeholder="Выберите доступ" />
+                </SelectTrigger>
+                <SelectContent className="bg-zinc-900 border-zinc-800 text-white rounded-xl">
+                  {PRIVACY_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="focus:bg-primary/20 focus:text-primary font-medium">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </section>
 
           <section className="space-y-6">
@@ -175,7 +185,7 @@ export default function PrivacySettingsPage() {
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-primary mb-2">
               <Shield size={24} />
-              <h2 className="text-xl font-black italic">Безопасность аккаунта</h2>
+              <h2 className="text-xl font-black italic">Безопасность</h2>
             </div>
             
             <div className="space-y-4">
