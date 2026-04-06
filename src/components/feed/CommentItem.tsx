@@ -38,7 +38,7 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
   const { data: likeDoc } = useDoc(likeRef);
   const isLiked = !!likeDoc;
 
-  // Парсинг текста для выделения хэштегов и упоминаний
+  // Парсинг текста для выделения хэштегов и упоминаний. Убираем @ из URL.
   const renderText = (text: string) => {
     if (!text) return null;
     return text.split(/(\s+)/).map((part, i) => {
@@ -57,10 +57,11 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
       }
       if (part.startsWith('@')) {
         const handle = part.replace(/[.,!?;:]/g, '');
+        const cleanHandle = handle.replace('@', '');
         return (
           <Link 
             key={i} 
-            href={`/profile/${handle}`} 
+            href={`/profile/${cleanHandle}`} 
             onClick={(e) => e.stopPropagation()}
             className="text-primary hover:underline font-medium"
           >
@@ -134,7 +135,8 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
     : 'только что';
 
   const childReplies = allReplies.filter(r => r.parentReplyId === commentId);
-  const authorProfileUrl = comment.authorHandle ? `/profile/${comment.authorHandle}` : `/profile/${comment.authorId}`;
+  const cleanAuthorHandle = comment.authorHandle ? comment.authorHandle.replace('@', '') : null;
+  const authorProfileUrl = cleanAuthorHandle ? `/profile/${cleanAuthorHandle}` : `/profile/${comment.authorId}`;
 
   return (
     <div className={cn("flex flex-col", depth > 0 && "ml-4 md:ml-10 border-l border-border/20 pl-4")}>

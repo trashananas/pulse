@@ -20,7 +20,9 @@ export const MobileNav = () => {
 
   const { data: profile } = useDoc(userProfileRef);
 
-  const profileHref = profile?.username ? `/profile/${profile.username}` : (user ? `/profile/${user.uid}` : '/login');
+  // Убираем @ из URL
+  const cleanProfileUsername = profile?.username ? profile.username.replace('@', '') : null;
+  const profileHref = cleanProfileUsername ? `/profile/${cleanProfileUsername}` : (user ? `/profile/${user.uid}` : '/login');
 
   const navItems = [
     { icon: IconHome, href: '/' },

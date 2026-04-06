@@ -31,7 +31,9 @@ export const Navigation = () => {
     router.push('/login');
   };
 
-  const profileHref = profile?.username ? `/profile/${profile.username}` : (user ? `/profile/${user.uid}` : '/login');
+  // Убираем @ из URL профиля
+  const cleanProfileUsername = profile?.username ? profile.username.replace('@', '') : null;
+  const profileHref = cleanProfileUsername ? `/profile/${cleanProfileUsername}` : (user ? `/profile/${user.uid}` : '/login');
 
   const navItems = [
     { label: 'Главная', icon: Home, href: '/' },

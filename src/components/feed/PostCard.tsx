@@ -160,7 +160,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     ? formatDistanceToNow(post.createdAt.toDate(), { addSuffix: true, locale: ru })
     : 'только что';
 
-  // Парсинг текста для выделения хэштегов и упоминаний
+  // Парсинг текста для выделения хэштегов и упоминаний. Убираем @ из URL.
   const renderText = (text: string) => {
     if (!text) return null;
     return text.split(/(\s+)/).map((part, i) => {
@@ -179,10 +179,12 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
       }
       if (part.startsWith('@')) {
         const handle = part.replace(/[.,!?;:]/g, '');
+        // Убираем @ из URL
+        const cleanHandle = handle.replace('@', '');
         return (
           <Link 
             key={i} 
-            href={`/profile/${handle}`} 
+            href={`/profile/${cleanHandle}`} 
             onClick={(e) => e.stopPropagation()}
             className="text-primary hover:underline font-medium"
           >
@@ -194,7 +196,9 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     });
   };
 
-  const authorProfileUrl = post.authorHandle ? `/profile/${post.authorHandle}` : `/profile/${post.authorId}`;
+  // Чистая ссылка для профиля (убираем @)
+  const cleanAuthorHandle = post.authorHandle ? post.authorHandle.replace('@', '') : null;
+  const authorProfileUrl = cleanAuthorHandle ? `/profile/${cleanAuthorHandle}` : `/profile/${post.authorId}`;
 
   return (
     <article 

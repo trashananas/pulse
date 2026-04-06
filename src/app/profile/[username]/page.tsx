@@ -25,7 +25,8 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
-  const profileUrl = profile.username ? `/profile/${profile.username}` : `/profile/${profile.id}`;
+  // Формируем чистую ссылку для списка пользователей
+  const profileUrl = profile.username ? `/profile/${profile.username.replace('@', '')}` : `/profile/${profile.id}`;
 
   return (
     <Link 
@@ -51,7 +52,6 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
 export default function ProfilePage() {
   const params = useParams();
   const rawParam = params?.username as string;
-  const isHandle = rawParam?.startsWith('@');
   
   const { user: currentUser, isUserLoading: isAuthLoading } = useUser();
   const db = useFirestore();
@@ -60,20 +60,25 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
+  // 1. Попытка найти пользователя по ID
+  const userRefById = useMemoFirebase(() => {
+    if (!db || !rawParam) return null;
+    return doc(db, 'users', rawParam);
+  }, [db, rawParam]);
+  const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
+
+  // 2. Попытка найти пользователя по хендлу (добавляем @ если нужно)
   const usernameQuery = useMemoFirebase(() => {
-    if (!db || !isHandle) return null;
-    return query(collection(db, 'users'), where('username', '==', rawParam), limit(1));
-  }, [db, rawParam, isHandle]);
+    if (!db || !rawParam) return null;
+    // В БД хендлы хранятся с @, поэтому ищем @rawParam
+    return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
+  }, [db, rawParam]);
+  const { data: usersByHandle, isLoading: isHandleLoading } = useCollection(usernameQuery);
 
-  const { data: usersByHandle, isLoading: isSearchingHandle } = useCollection(usernameQuery);
-  const resolvedProfileId = isHandle ? usersByHandle?.[0]?.id : rawParam;
-
-  const userRef = useMemoFirebase(() => {
-    if (!db || !resolvedProfileId) return null;
-    return doc(db, 'users', resolvedProfileId);
-  }, [db, resolvedProfileId]);
-
-  const { data: profileData, isLoading: isProfileLoading } = useDoc(userRef);
+  // Результирующий профиль: либо по ID, либо первый найденный по хендлу
+  const profileData = profileById || usersByHandle?.[0];
+  const resolvedProfileId = profileData?.id;
+  const isProfileLoading = isIdLoading || isHandleLoading;
 
   const followersQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
@@ -110,7 +115,7 @@ export default function ProfilePage() {
     if (isOwnProfile || mode === 'everyone') return true;
     if (mode === 'followers') return isFollowing;
     if (mode === 'mutual') return isMutual;
-    return true; // default
+    return true;
   };
 
   const handleOpenFollowers = () => {
@@ -178,7 +183,7 @@ export default function ProfilePage() {
   }, [db, resolvedProfileId]);
   const { data: likedItems, isLoading: isLikesLoading } = useCollection(likesQuery);
 
-  if (isAuthLoading || isProfileLoading || isSearchingHandle) {
+  if (isAuthLoading || isProfileLoading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
         <div className="text-primary animate-pulse text-2xl font-black italic tracking-tighter">ПУЛЬС...</div>
@@ -186,7 +191,7 @@ export default function ProfilePage() {
     );
   }
 
-  if (!profileData && !isProfileLoading) {
+  if (!profileData) {
     return (
       <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-4">
         <h1 className="text-4xl font-black italic mb-4">404</h1>

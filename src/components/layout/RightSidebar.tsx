@@ -28,7 +28,6 @@ export const RightSidebar = () => {
   }, [db]);
   const { data: trendingTags, isLoading: isTagsLoading } = useCollection(tagsQuery);
 
-  // Получаем список подписок текущего пользователя для фильтрации
   const followingQuery = useMemoFirebase(() => {
     if (!db || !currentUser?.uid) return null;
     return query(collection(db, 'users', currentUser.uid, 'following'));
@@ -47,7 +46,6 @@ export const RightSidebar = () => {
   }, [db]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection(usersQuery);
 
-  // Фильтруем: исключаем себя и тех, на кого уже подписаны
   const suggestedUsers = useMemo(() => {
     if (!allUsers) return [];
     return allUsers.filter(u => 
@@ -169,29 +167,35 @@ export const RightSidebar = () => {
                 {isUsersLoading ? (
                   <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка рекомендаций...</div>
                 ) : visibleUsers.length > 0 ? (
-                  visibleUsers.map((user) => (
-                    <Link key={user.id} href={user.username ? `/profile/${user.username}` : `/profile/${user.id}`}>
-                      <div className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.03] cursor-pointer transition-colors border-b border-border/20 last:border-0">
-                        <div className="flex gap-3 min-w-0">
-                          <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
-                            <AvatarImage src={user.avatarUrl} />
-                            <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0">
-                            <p className="font-bold text-sm leading-tight hover:underline truncate">{user.displayName}</p>
-                            <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+                  visibleUsers.map((user) => {
+                    // Убираем @ из URL
+                    const cleanUsername = user.username ? user.username.replace('@', '') : null;
+                    const profileUrl = cleanUsername ? `/profile/${cleanUsername}` : `/profile/${user.id}`;
+                    
+                    return (
+                      <Link key={user.id} href={profileUrl}>
+                        <div className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.03] cursor-pointer transition-colors border-b border-border/20 last:border-0">
+                          <div className="flex gap-3 min-w-0">
+                            <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">
+                              <AvatarImage src={user.avatarUrl} />
+                              <AvatarFallback>{user.displayName?.[0] || 'У'}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm leading-tight hover:underline truncate">{user.displayName}</p>
+                              <p className="text-sm text-muted-foreground truncate">{user.username}</p>
+                            </div>
                           </div>
+                          <Button 
+                            size="sm" 
+                            onClick={(e) => handleFollow(e, user.id)}
+                            className="rounded-full h-8 px-4 font-black bg-white text-black hover:bg-white/90 flex-shrink-0 transition-all active:scale-90"
+                          >
+                            Читать
+                          </Button>
                         </div>
-                        <Button 
-                          size="sm" 
-                          onClick={(e) => handleFollow(e, user.id)}
-                          className="rounded-full h-8 px-4 font-black bg-white text-black hover:bg-white/90 flex-shrink-0 transition-all active:scale-90"
-                        >
-                          Читать
-                        </Button>
-                      </div>
-                    </Link>
-                  ))
+                      </Link>
+                    );
+                  })
                 ) : (
                   <div className="px-5 py-8 text-center text-muted-foreground text-sm flex flex-col gap-2">
                     <p>Нет новых рекомендаций</p>
