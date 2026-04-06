@@ -44,8 +44,8 @@ export const RightSidebar = () => {
 
   const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && searchValue.trim() && db && currentUser) {
-      const finalTerm = searchValue.trim();
-      const termId = finalTerm.toLowerCase().replace(/\s+/g, '_');
+      const finalTerm = searchValue.trim().toLowerCase();
+      const termId = finalTerm.replace(/\s+/g, '_');
 
       // 1. Записываем в глобальные поиски
       setDocumentNonBlocking(doc(db, 'searches', termId), {

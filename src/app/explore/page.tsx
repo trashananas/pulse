@@ -78,7 +78,7 @@ export default function Explore() {
   // 1. Глобальные популярные запросы (подсказки)
   const suggestionsQuery = useMemoFirebase(() => {
     if (!db || searchTerm.length < 3) return null;
-    const lowerTerm = searchTerm.toLowerCase();
+    const lowerTerm = searchTerm.toLowerCase().trim();
     return query(
       collection(db, 'searches'),
       orderBy('term'),
@@ -94,14 +94,26 @@ export default function Explore() {
     return query(
       collection(db, 'users', user.uid, 'search_history'),
       orderBy('lastSearchedAt', 'desc'),
-      limit(5)
+      limit(20)
     );
   }, [db, user, searchTerm]);
 
   const { data: globalSuggestions } = useCollection(suggestionsQuery);
   const { data: searchHistory } = useCollection(historyQuery);
 
-  // Запрос всех постов для клиентского ранжирования (в MVP этого достаточно)
+  // Дедупликация истории на клиенте (на случай старых данных с рандомными ID)
+  const uniqueSearchHistory = useMemo(() => {
+    if (!searchHistory) return [];
+    const seen = new Set();
+    return searchHistory.filter(item => {
+      const normalized = item.term.toLowerCase().trim();
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    }).slice(0, 5); // Показываем только топ-5 уникальных
+  }, [searchHistory]);
+
+  // Запрос всех постов для клиентского ранжирования
   const allPostsQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(collection(db, 'posts'), limit(200));
@@ -117,8 +129,8 @@ export default function Explore() {
   const handleSearchSubmit = (term: string) => {
     if (!term.trim() || !db || !user) return;
     
-    const finalTerm = term.trim();
-    const termId = finalTerm.toLowerCase().replace(/\s+/g, '_');
+    const finalTerm = term.trim().toLowerCase();
+    const termId = finalTerm.replace(/\s+/g, '_');
 
     // 1. Записываем в глобальные поиски
     const globalSearchRef = doc(db, 'searches', termId);
@@ -176,8 +188,8 @@ export default function Explore() {
                     <h3 className="px-4 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                       <History size={14} /> Ваша история
                     </h3>
-                    {searchHistory && searchHistory.length > 0 ? (
-                      searchHistory.map((item) => (
+                    {uniqueSearchHistory.length > 0 ? (
+                      uniqueSearchHistory.map((item: any) => (
                         <button
                           key={item.id}
                           onClick={() => handleSearchSubmit(item.term)}
