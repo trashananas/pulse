@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -101,7 +100,7 @@ export default function Explore() {
   const { data: globalSuggestions } = useCollection(suggestionsQuery);
   const { data: searchHistory } = useCollection(historyQuery);
 
-  // Дедупликация истории на клиенте (на случай старых данных с рандомными ID)
+  // Дедупликация истории на клиенте
   const uniqueSearchHistory = useMemo(() => {
     if (!searchHistory) return [];
     const seen = new Set();
@@ -140,7 +139,7 @@ export default function Explore() {
       lastSearchedAt: serverTimestamp()
     }, { merge: true });
 
-    // 2. Записываем в личную историю (используем стабильный ID для предотвращения дублей)
+    // 2. Записываем в личную историю
     const historyDocRef = doc(db, 'users', user.uid, 'search_history', termId);
     setDocumentNonBlocking(historyDocRef, {
       term: finalTerm,
@@ -186,7 +185,7 @@ export default function Explore() {
                 {searchTerm.length < 3 ? (
                   <div className="p-2">
                     <h3 className="px-4 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                      <History size={14} /> Ваша история
+                      Ваша история
                     </h3>
                     {uniqueSearchHistory.length > 0 ? (
                       uniqueSearchHistory.map((item: any) => (
