@@ -134,11 +134,12 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
     : 'только что';
 
   const childReplies = allReplies.filter(r => r.parentReplyId === commentId);
+  const authorProfileUrl = comment.authorHandle ? `/profile/${comment.authorHandle}` : `/profile/${comment.authorId}`;
 
   return (
     <div className={cn("flex flex-col", depth > 0 && "ml-4 md:ml-10 border-l border-border/20 pl-4")}>
       <div className="p-4 flex gap-3 group/item">
-        <Link href={`/profile/${comment.authorId}`}>
+        <Link href={authorProfileUrl}>
           <Avatar className="w-9 h-9 border border-border/50">
             <AvatarImage src={comment.authorAvatar} />
             <AvatarFallback>{comment.authorName?.[0] || 'У'}</AvatarFallback>
@@ -147,10 +148,12 @@ export const CommentItem = ({ comment, postId, allReplies, depth = 0 }: CommentI
         <div className="flex-1 space-y-1">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <Link href={`/profile/${comment.authorId}`} className="font-bold text-sm hover:underline">
+              <Link href={authorProfileUrl} className="font-bold text-sm hover:underline">
                 {comment.authorName}
               </Link>
-              <span className="text-xs text-muted-foreground">{comment.authorHandle}</span>
+              <Link href={authorProfileUrl} className="text-xs text-muted-foreground hover:text-foreground">
+                {comment.authorHandle}
+              </Link>
               <span className="text-xs text-muted-foreground">· {timestamp}</span>
             </div>
             {isAuthor && (

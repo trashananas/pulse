@@ -170,7 +170,7 @@ export const RightSidebar = () => {
                   <div className="px-5 py-4 text-sm text-muted-foreground animate-pulse">Загрузка рекомендаций...</div>
                 ) : visibleUsers.length > 0 ? (
                   visibleUsers.map((user) => (
-                    <Link key={user.id} href={`/profile/${user.id}`}>
+                    <Link key={user.id} href={user.username ? `/profile/${user.username}` : `/profile/${user.id}`}>
                       <div className="px-5 py-4 flex items-center justify-between hover:bg-white/[0.03] cursor-pointer transition-colors border-b border-border/20 last:border-0">
                         <div className="flex gap-3 min-w-0">
                           <Avatar className="w-10 h-10 border border-border/50 flex-shrink-0">

@@ -25,9 +25,11 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
+  const profileUrl = profile.username ? `/profile/${profile.username}` : `/profile/${profile.id}`;
+
   return (
     <Link 
-      href={`/profile/${profile.username || profile.id}`} 
+      href={profileUrl} 
       onClick={onClose}
       className="flex items-center justify-between p-3 hover:bg-accent/20 rounded-xl transition-colors mb-1"
     >

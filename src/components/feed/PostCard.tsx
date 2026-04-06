@@ -194,7 +194,7 @@ export const PostCard = ({ post, isProfileView }: PostCardProps) => {
     });
   };
 
-  const authorProfileUrl = `/profile/${post.authorId}`;
+  const authorProfileUrl = post.authorHandle ? `/profile/${post.authorHandle}` : `/profile/${post.authorId}`;
 
   return (
     <article 

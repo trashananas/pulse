@@ -5,13 +5,22 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { IconHome, IconSearch, IconBell, IconUser } from '../icons/CustomIcons';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 export const MobileNav = () => {
   const pathname = usePathname();
   const { user } = useUser();
+  const db = useFirestore();
 
-  const profileHref = user ? `/profile/${user.uid}` : '/login';
+  const userProfileRef = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return doc(db, 'users', user.uid);
+  }, [db, user]);
+
+  const { data: profile } = useDoc(userProfileRef);
+
+  const profileHref = profile?.username ? `/profile/${profile.username}` : (user ? `/profile/${user.uid}` : '/login');
 
   const navItems = [
     { icon: IconHome, href: '/' },

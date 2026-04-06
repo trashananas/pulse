@@ -31,7 +31,7 @@ export const Navigation = () => {
     router.push('/login');
   };
 
-  const profileHref = user ? `/profile/${user.uid}` : '/login';
+  const profileHref = profile?.username ? `/profile/${profile.username}` : (user ? `/profile/${user.uid}` : '/login');
 
   const navItems = [
     { label: 'Главная', icon: Home, href: '/' },
