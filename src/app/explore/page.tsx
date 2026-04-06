@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -11,7 +12,6 @@ import { PostCard } from '@/components/feed/PostCard';
 import { useFirestore, useCollection, useMemoFirebase, useUser, setDocumentNonBlocking } from '@/firebase';
 import { collection, query, limit, orderBy, doc, serverTimestamp, increment, startAt, endAt } from 'firebase/firestore';
 import { Search as SearchIcon, History, TrendingUp, Sparkles } from 'lucide-react';
-import { cn } from '@/lib/utils';
 
 const searchAlgorithm = (posts: any[], searchTerm: string) => {
   const query = searchTerm.trim().toLowerCase();
@@ -25,19 +25,16 @@ const searchAlgorithm = (posts: any[], searchTerm: string) => {
     const name = (post.authorName || '').toLowerCase();
     const handle = (post.authorHandle || '').toLowerCase();
 
-    // 1. Прямое совпадение всей фразы (высший приоритет)
     if (text.includes(query)) score += 100;
     if (name.includes(query)) score += 60;
     if (handle.includes(query)) score += 80;
 
-    // 2. Совпадение по отдельным словам из запроса
     queryWords.forEach(word => {
       if (text.includes(word)) score += 20;
       if (name.includes(word)) score += 10;
       if (handle.includes(word)) score += 15;
     });
 
-    // 3. Совпадение по тегам (если есть в объекте)
     if (post.tags && Array.isArray(post.tags)) {
       post.tags.forEach((tag: string) => {
         const t = tag.toLowerCase();
@@ -148,12 +145,12 @@ export default function Explore() {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground max-w-[1350px] mx-auto w-full">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground w-full">
       <div className="hidden md:flex w-20 lg:w-64 flex-shrink-0 border-r border-border/50">
         <Navigation />
       </div>
 
-      <main className="flex-1 max-w-[700px] border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
+      <main className="flex-1 border-r border-border/50 h-full overflow-y-auto scrollbar-hide pb-20 md:pb-0">
         <header className="sticky top-0 bg-background/80 backdrop-blur-md z-40 p-4 border-b">
           <div className="relative group" ref={containerRef}>
             <IconSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
