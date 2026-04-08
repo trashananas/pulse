@@ -64,12 +64,14 @@ export default function MessagesPage() {
               const isPending = conv.status === 'pending';
               const isRequestReceiver = conv.requestSenderId !== user?.uid;
               
-              // Пытаемся найти данные собеседника (не текущего пользователя)
+              // Находим данные собеседника
               const otherParticipant = conv.participantsInfo?.find((p: any) => p.uid !== user?.uid) || {
-                displayName: conv.title,
-                avatarUrl: conv.avatarUrl,
+                displayName: conv.title || 'Пользователь',
+                avatarUrl: conv.avatarUrl || '',
                 username: ''
               };
+
+              const cleanUsername = otherParticipant.username ? otherParticipant.username.replace('@', '') : otherParticipant.uid;
               
               return (
                 <div 
@@ -83,10 +85,10 @@ export default function MessagesPage() {
                   </Avatar>
                   <div className="flex-1 min-w-0 flex flex-col justify-center">
                     <div className="flex justify-between items-baseline gap-2 mb-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[15px] truncate">{otherParticipant.displayName || 'Диалог'}</span>
+                      <div className="flex items-center gap-2 overflow-hidden">
+                        <span className="font-bold text-[15px] truncate">{otherParticipant.displayName}</span>
                         {isPending && isRequestReceiver && (
-                          <Badge className="bg-primary/20 text-primary border-none text-[9px] uppercase font-black px-1.5 h-4">Запрос</Badge>
+                          <Badge className="bg-primary/20 text-primary border-none text-[9px] uppercase font-black px-1.5 h-4 flex-shrink-0">Запрос</Badge>
                         )}
                       </div>
                       <span className="text-[11px] text-muted-foreground whitespace-nowrap">

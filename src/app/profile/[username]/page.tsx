@@ -10,12 +10,11 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock, MessageSquare } from 'lucide-center';
+import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock, MessageSquare } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import { MessageSquare as MessageIcon } from 'lucide-react';
 
 const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => void }) => {
   const db = useFirestore();
@@ -132,21 +131,21 @@ export default function ProfilePage() {
   const handleStartMessage = () => {
     if (!db || !currentUser || !resolvedProfileId || isOwnProfile) return;
     
-    // Создаем детерминированный ID для диалога на основе UID пользователей
+    // Создаем детерминированный ID для диалога
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
-    // Сохраняем информацию об обоих участниках для синхронизации списка чатов
+    // Метаданные ОБОИХ участников для синхронизации
     const participantsInfo = [
       {
         uid: currentUser.uid,
-        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0],
+        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Пользователь',
         avatarUrl: currentUserProfile?.avatarUrl || '',
         username: currentUserProfile?.username || ''
       },
       {
         uid: resolvedProfileId,
-        displayName: profileData?.displayName || profileData?.id,
+        displayName: profileData?.displayName || profileData?.id || 'Собеседник',
         avatarUrl: profileData?.avatarUrl || '',
         username: profileData?.username || ''
       }
@@ -155,7 +154,7 @@ export default function ProfilePage() {
     setDocumentNonBlocking(convRef, {
       id: conversationId,
       participantIds: [currentUser.uid, resolvedProfileId],
-      participantsInfo,
+      participantsInfo: participantsInfo,
       status: 'pending',
       requestSenderId: currentUser.uid,
       createdAt: serverTimestamp(),
@@ -238,7 +237,7 @@ export default function ProfilePage() {
                     onClick={handleStartMessage}
                     className="rounded-full w-12 h-12 p-0 border-zinc-700 hover:bg-accent/20"
                   >
-                    <MessageIcon size={20} />
+                    <MessageSquare size={20} />
                   </Button>
                 )}
                 {isOwnProfile ? (
