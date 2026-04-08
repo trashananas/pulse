@@ -59,25 +59,25 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
-  // Сначала ищем по ID
-  const userRefById = useMemoFirebase(() => {
-    if (!db || !rawParam) return null;
-    return doc(db, 'users', rawParam);
-  }, [db, rawParam]);
-  const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
-
-  // Затем по тегу
+  // Поиск по тегу
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
   }, [db, rawParam]);
   const { data: usersByHandle, isLoading: isHandleLoading } = useCollection(usernameQuery);
 
-  const profileData = profileById || usersByHandle?.[0];
+  // Или по ID
+  const userRefById = useMemoFirebase(() => {
+    if (!db || !rawParam) return null;
+    return doc(db, 'users', rawParam);
+  }, [db, rawParam]);
+  const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
+
+  const profileData = usersByHandle?.[0] || profileById;
   const resolvedProfileId = profileData?.id;
   const isProfileLoading = isIdLoading || isHandleLoading;
 
-  // Данные текущего пользователя
+  // Данные текущего пользователя для инициализации чата
   const currentUserRef = useMemoFirebase(() => {
     if (!db || !currentUser) return null;
     return doc(db, 'users', currentUser.uid);
@@ -131,23 +131,23 @@ export default function ProfilePage() {
   const handleStartMessage = () => {
     if (!db || !currentUser || !resolvedProfileId || isOwnProfile) return;
     
-    // Создаем детерминированный ID для диалога
+    // Детерминированный ID для диалога
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
-    // Метаданные ОБОИХ участников для корректного отображения в списке
+    // Метаданные ОБОИХ участников
     const participantsInfo = [
       {
         uid: currentUser.uid,
-        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Пользователь',
+        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Вы',
         avatarUrl: currentUserProfile?.avatarUrl || '',
-        username: currentUserProfile?.username || ''
+        username: currentUserProfile?.username || `@${currentUser.email?.split('@')[0]}`
       },
       {
         uid: resolvedProfileId,
-        displayName: profileData?.displayName || profileData?.id || 'Собеседник',
+        displayName: profileData?.displayName || 'Пользователь',
         avatarUrl: profileData?.avatarUrl || '',
-        username: profileData?.username || ''
+        username: profileData?.username || `@${resolvedProfileId}`
       }
     ];
 

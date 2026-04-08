@@ -71,8 +71,6 @@ export default function MessagesPage() {
                 username: ''
               };
 
-              const cleanUsername = otherParticipant.username ? otherParticipant.username.replace('@', '') : otherParticipant.uid;
-
               return (
                 <div 
                   key={conv.id} 
