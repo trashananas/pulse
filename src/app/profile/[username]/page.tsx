@@ -135,11 +135,11 @@ export default function ProfilePage() {
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
-    // Метаданные ОБОИХ участников для синхронизации списка чатов
+    // Метаданные ОБОИХ участников для корректного отображения в списке
     const participantsInfo = [
       {
         uid: currentUser.uid,
-        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Я',
+        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Пользователь',
         avatarUrl: currentUserProfile?.avatarUrl || '',
         username: currentUserProfile?.username || ''
       },
@@ -158,7 +158,7 @@ export default function ProfilePage() {
       status: 'pending',
       requestSenderId: currentUser.uid,
       createdAt: serverTimestamp(),
-      lastMessageText: '',
+      lastMessageText: 'Новый запрос на переписку',
       lastMessageTimestamp: serverTimestamp(),
     }, { merge: true });
 

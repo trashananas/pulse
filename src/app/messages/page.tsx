@@ -21,7 +21,6 @@ export default function MessagesPage() {
 
   const conversationsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
-    // Используем простой запрос для избежания проблем с индексами на начальном этапе
     return query(
       collection(db, 'conversations'),
       where('participantIds', 'array-contains', user.uid),
@@ -71,6 +70,8 @@ export default function MessagesPage() {
                 avatarUrl: '',
                 username: ''
               };
+
+              const cleanUsername = otherParticipant.username ? otherParticipant.username.replace('@', '') : otherParticipant.uid;
 
               return (
                 <div 
