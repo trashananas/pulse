@@ -64,6 +64,13 @@ export default function MessagesPage() {
               const isPending = conv.status === 'pending';
               const isRequestReceiver = conv.requestSenderId !== user?.uid;
               
+              // Пытаемся найти данные собеседника (не текущего пользователя)
+              const otherParticipant = conv.participantsInfo?.find((p: any) => p.uid !== user?.uid) || {
+                displayName: conv.title,
+                avatarUrl: conv.avatarUrl,
+                username: ''
+              };
+              
               return (
                 <div 
                   key={conv.id} 
@@ -71,13 +78,13 @@ export default function MessagesPage() {
                   className="p-4 flex gap-4 hover:bg-white/[0.03] cursor-pointer transition-all border-b border-border/10"
                 >
                   <Avatar className="w-14 h-14 border border-border/50">
-                    <AvatarImage src={conv.avatarUrl} />
-                    <AvatarFallback>{conv.title?.[0] || 'D'}</AvatarFallback>
+                    <AvatarImage src={otherParticipant.avatarUrl} />
+                    <AvatarFallback>{otherParticipant.displayName?.[0] || 'D'}</AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0 flex flex-col justify-center">
                     <div className="flex justify-between items-baseline gap-2 mb-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[15px] truncate">{conv.title || 'Диалог'}</span>
+                        <span className="font-bold text-[15px] truncate">{otherParticipant.displayName || 'Диалог'}</span>
                         {isPending && isRequestReceiver && (
                           <Badge className="bg-primary/20 text-primary border-none text-[9px] uppercase font-black px-1.5 h-4">Запрос</Badge>
                         )}

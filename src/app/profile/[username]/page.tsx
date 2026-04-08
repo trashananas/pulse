@@ -10,11 +10,12 @@ import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { PostCard } from '@/components/feed/PostCard';
-import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock, MessageSquare } from 'lucide-react';
+import { MapPin, Link as LinkIcon, Calendar, ArrowLeft, Users, Lock, MessageSquare } from 'lucide-center';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { MessageSquare as MessageIcon } from 'lucide-react';
 
 const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => void }) => {
   const db = useFirestore();
@@ -24,7 +25,8 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
-  const profileUrl = profile.username ? `/profile/${profile.username.replace('@', '')}` : `/profile/${profile.id}`;
+  const cleanUsername = profile.username ? profile.username.replace('@', '') : profile.id;
+  const profileUrl = `/profile/${cleanUsername}`;
 
   return (
     <Link 
@@ -58,12 +60,14 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
+  // Сначала ищем по ID
   const userRefById = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return doc(db, 'users', rawParam);
   }, [db, rawParam]);
   const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
 
+  // Затем по тегу
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
@@ -73,6 +77,13 @@ export default function ProfilePage() {
   const profileData = profileById || usersByHandle?.[0];
   const resolvedProfileId = profileData?.id;
   const isProfileLoading = isIdLoading || isHandleLoading;
+
+  // Данные текущего пользователя для чата
+  const currentUserRef = useMemoFirebase(() => {
+    if (!db || !currentUser) return null;
+    return doc(db, 'users', currentUser.uid);
+  }, [db, currentUser]);
+  const { data: currentUserProfile } = useDoc(currentUserRef);
 
   const followersQuery = useMemoFirebase(() => {
     if (!db || !resolvedProfileId) return null;
@@ -125,13 +136,28 @@ export default function ProfilePage() {
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
+    // Сохраняем информацию об обоих участниках для синхронизации списка чатов
+    const participantsInfo = [
+      {
+        uid: currentUser.uid,
+        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0],
+        avatarUrl: currentUserProfile?.avatarUrl || '',
+        username: currentUserProfile?.username || ''
+      },
+      {
+        uid: resolvedProfileId,
+        displayName: profileData?.displayName || profileData?.id,
+        avatarUrl: profileData?.avatarUrl || '',
+        username: profileData?.username || ''
+      }
+    ];
+
     setDocumentNonBlocking(convRef, {
       id: conversationId,
       participantIds: [currentUser.uid, resolvedProfileId],
+      participantsInfo,
       status: 'pending',
       requestSenderId: currentUser.uid,
-      title: profileData?.displayName || 'Диалог',
-      avatarUrl: profileData?.avatarUrl || '',
       createdAt: serverTimestamp(),
       lastMessageText: '',
       lastMessageTimestamp: serverTimestamp(),
@@ -212,7 +238,7 @@ export default function ProfilePage() {
                     onClick={handleStartMessage}
                     className="rounded-full w-12 h-12 p-0 border-zinc-700 hover:bg-accent/20"
                   >
-                    <MessageSquare size={20} />
+                    <MessageIcon size={20} />
                   </Button>
                 )}
                 {isOwnProfile ? (
