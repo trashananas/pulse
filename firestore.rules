@@ -3,6 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     
     // ПРИОРИТЕТНЫЙ ДОСТУП К ЧАТАМ
+    // Размещено в начале для гарантированного срабатывания
     match /conversations/{conversationId} {
       // Разрешаем list для всех вошедших пользователей (необходимо для query)
       allow list: if request.auth != null;
@@ -45,6 +46,7 @@ service cloud.firestore {
       let createdAt = userData.get('createdAt', '');
       if (createdAt == '') return false;
       
+      // Обработка как строки, так и Timestamp
       let cat = (createdAt is string) ? timestamp(createdAt) : createdAt;
       return (request.time - cat) > duration.value(24, 'h');
     }

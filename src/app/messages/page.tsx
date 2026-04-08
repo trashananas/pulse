@@ -64,16 +64,13 @@ export default function MessagesPage() {
               const isPending = conv.status === 'pending';
               const isRequestReceiver = conv.requestSenderId !== user?.uid;
               
-              // Находим данные собеседника
+              // Находим данные собеседника среди участников
               const otherParticipant = conv.participantsInfo?.find((p: any) => p.uid !== user?.uid) || {
                 displayName: conv.title || 'Пользователь',
                 avatarUrl: conv.avatarUrl || '',
                 username: ''
               };
 
-              // Чистый URL без @
-              const cleanUsername = otherParticipant.username ? otherParticipant.username.replace('@', '') : otherParticipant.uid;
-              
               return (
                 <div 
                   key={conv.id} 

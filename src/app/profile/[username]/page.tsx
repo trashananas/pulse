@@ -24,7 +24,6 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
-  // Чистый URL без @
   const cleanUsername = profile.username ? profile.username.replace('@', '') : profile.id;
   const profileUrl = `/profile/${cleanUsername}`;
 
@@ -67,7 +66,7 @@ export default function ProfilePage() {
   }, [db, rawParam]);
   const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
 
-  // Затем по тегу (добавляем @ для запроса в БД)
+  // Затем по тегу
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
@@ -78,7 +77,7 @@ export default function ProfilePage() {
   const resolvedProfileId = profileData?.id;
   const isProfileLoading = isIdLoading || isHandleLoading;
 
-  // Данные текущего пользователя для чата
+  // Данные текущего пользователя
   const currentUserRef = useMemoFirebase(() => {
     if (!db || !currentUser) return null;
     return doc(db, 'users', currentUser.uid);
@@ -136,11 +135,11 @@ export default function ProfilePage() {
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
-    // Метаданные ОБОИХ участников для синхронизации
+    // Метаданные ОБОИХ участников для синхронизации списка чатов
     const participantsInfo = [
       {
         uid: currentUser.uid,
-        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Пользователь',
+        displayName: currentUserProfile?.displayName || currentUser.email?.split('@')[0] || 'Я',
         avatarUrl: currentUserProfile?.avatarUrl || '',
         username: currentUserProfile?.username || ''
       },
