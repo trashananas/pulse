@@ -5,6 +5,7 @@ import { RightSidebar } from '@/components/layout/RightSidebar';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Search, Mail, Settings, Clock, MessageSquarePlus } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, limit, orderBy } from 'firebase/firestore';
