@@ -2,26 +2,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // 1. ЧАТЫ И СООБЩЕНИЯ (Абсолютный приоритет)
-    // Разрешаем все операции с диалогами и сообщениями для вошедших пользователей
-    match /conversations/{conversationId} {
+    // 1. СООБЩЕНИЯ И ДИАЛОГИ (Абсолютный приоритет)
+    // Рекурсивный доступ гарантирует работу метода 'list' и вложенных сообщений
+    match /conversations/{allPaths=**} {
       allow read, write: if request.auth != null;
-      
-      match /messages/{messageId} {
-        allow read, write: if request.auth != null;
-      }
-      
-      match /{allPaths=**} {
-        allow read, write: if request.auth != null;
-      }
     }
 
-    // Явное разрешение для списка коллекции
-    match /conversations {
-      allow list: if request.auth != null;
-    }
-
-    // 2. Вспомогательные функции
+    // 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
     function signedIn() {
       return request.auth != null;
     }
@@ -51,7 +38,7 @@ service cloud.firestore {
       return (request.time - cat) > duration.value(24, 'h');
     }
 
-    // 3. Пользователи
+    // 3. ПОЛЬЗОВАТЕЛИ
     match /users/{userId} {
       allow read: if true;
       allow create: if signedIn();
@@ -74,7 +61,7 @@ service cloud.firestore {
       }
     }
 
-    // 4. Посты
+    // 4. ПОСТЫ
     match /posts/{postId} {
       allow read: if true;
       allow create: if signedIn() && !isMuted();

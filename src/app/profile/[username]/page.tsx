@@ -59,14 +59,12 @@ export default function ProfilePage() {
   const [isFollowersOpen, setIsFollowersOpen] = useState(false);
   const [isFollowingOpen, setIsFollowingOpen] = useState(false);
 
-  // Поиск по тегу
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
   }, [db, rawParam]);
   const { data: usersByHandle, isLoading: isHandleLoading } = useCollection(usernameQuery);
 
-  // Или по ID
   const userRefById = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return doc(db, 'users', rawParam);
@@ -77,7 +75,6 @@ export default function ProfilePage() {
   const resolvedProfileId = profileData?.id;
   const isProfileLoading = isIdLoading || isHandleLoading;
 
-  // Данные текущего пользователя для инициализации чата
   const currentUserRef = useMemoFirebase(() => {
     if (!db || !currentUser) return null;
     return doc(db, 'users', currentUser.uid);
@@ -131,11 +128,9 @@ export default function ProfilePage() {
   const handleStartMessage = () => {
     if (!db || !currentUser || !resolvedProfileId || isOwnProfile) return;
     
-    // Детерминированный ID для диалога
     const conversationId = [currentUser.uid, resolvedProfileId].sort().join('_');
     const convRef = doc(db, 'conversations', conversationId);
     
-    // Метаданные ОБОИХ участников
     const participantsInfo = [
       {
         uid: currentUser.uid,

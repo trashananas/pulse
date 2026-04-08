@@ -64,7 +64,6 @@ export default function MessagesPage() {
               const isPending = conv.status === 'pending';
               const isRequestReceiver = conv.requestSenderId !== user?.uid;
               
-              // Находим данные собеседника среди участников
               const otherParticipant = conv.participantsInfo?.find((p: any) => p.uid !== user?.uid) || {
                 displayName: 'Пользователь',
                 avatarUrl: '',
