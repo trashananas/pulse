@@ -71,6 +71,7 @@ export default function MessagesPage() {
                 username: ''
               };
 
+              // Чистый URL без @
               const cleanUsername = otherParticipant.username ? otherParticipant.username.replace('@', '') : otherParticipant.uid;
               
               return (

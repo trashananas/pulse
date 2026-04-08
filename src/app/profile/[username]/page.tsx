@@ -24,6 +24,7 @@ const UserListItem = ({ userId, onClose }: { userId: string, onClose?: () => voi
   if (isLoading) return <div className="p-4 animate-pulse bg-accent/10 rounded-xl mb-2" />;
   if (!profile) return null;
 
+  // Чистый URL без @
   const cleanUsername = profile.username ? profile.username.replace('@', '') : profile.id;
   const profileUrl = `/profile/${cleanUsername}`;
 
@@ -66,7 +67,7 @@ export default function ProfilePage() {
   }, [db, rawParam]);
   const { data: profileById, isLoading: isIdLoading } = useDoc(userRefById);
 
-  // Затем по тегу
+  // Затем по тегу (добавляем @ для запроса в БД)
   const usernameQuery = useMemoFirebase(() => {
     if (!db || !rawParam) return null;
     return query(collection(db, 'users'), where('username', '==', `@${rawParam}`), limit(1));
