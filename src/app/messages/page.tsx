@@ -21,11 +21,12 @@ export default function MessagesPage() {
 
   const conversationsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
+    // Используем простой запрос для избежания проблем с индексами на начальном этапе
     return query(
       collection(db, 'conversations'),
       where('participantIds', 'array-contains', user.uid),
       orderBy('lastMessageTimestamp', 'desc'),
-      limit(20)
+      limit(50)
     );
   }, [db, user]);
 
@@ -66,8 +67,8 @@ export default function MessagesPage() {
               
               // Находим данные собеседника среди участников
               const otherParticipant = conv.participantsInfo?.find((p: any) => p.uid !== user?.uid) || {
-                displayName: conv.title || 'Пользователь',
-                avatarUrl: conv.avatarUrl || '',
+                displayName: 'Пользователь',
+                avatarUrl: '',
                 username: ''
               };
 
