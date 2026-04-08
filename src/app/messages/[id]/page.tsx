@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useParams, useRouter } from 'next/navigation';
@@ -11,10 +10,14 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useUser, useFirestore, useDoc, useCollection, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { doc, collection, query, orderBy, serverTimestamp, limit } from 'firebase/firestore';
-import { ArrowLeft, Send, CheckCircle2, XCircle, Lock } from 'lucide-react';
+import { ArrowLeft, Send, CheckCircle2, XCircle, Lock, Image as ImageIcon, Smile } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { ru } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import Image from 'next/image';
+
+const COMMON_EMOJIS = ["😀", "😃", "😄", "😁", "😅", "😂", "😊", "😇", "🙂", "😉", "😍", "😘", "😋", "😛", "😎", "😏", "😐", "😑", "😶", "🙄", "😳", "😴", "😵", "🤐", "🤢", "🤧", "😷", "🤒", "🤕", "😈", "👹", "👺", "💩", "👻", "💀", "👽", "👾", "🤖", "🎃", "😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾", "👐", "🙌", "👏", "🙏", "👍", "👎", "👊", "✊", "🤘", "👌", "👈", "👉", "👆", "👇", "✋", "🤚", "🖐", "🖖", "👋", "🤙", "💪", "🖕", "✍️", "🤳", "💅", "👂", "👃", "👣", "👀", "👁", "👅", "👄", "💋", "🧥", "👒", "🎓", "👑", "👟", "👞", "👓", "🕶", "🎒", "💼", "👠", "👢", "👗", "👘", "👖", "👕", "👙"];
 
 export default function ConversationPage() {
   const params = useParams();
@@ -23,7 +26,10 @@ export default function ConversationPage() {
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+  
   const [newMessage, setNewMessage] = useState('');
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const userProfileRef = useMemoFirebase(() => {
@@ -70,7 +76,7 @@ export default function ConversationPage() {
       return;
     }
 
-    if (!newMessage.trim() || !user || !db || !conversation) return;
+    if ((!newMessage.trim() && !selectedImage) || !user || !db || !conversation) return;
 
     const isPending = conversation.status === 'pending';
     const isRequestSender = conversation.requestSenderId === user.uid;
@@ -83,20 +89,33 @@ export default function ConversationPage() {
     const messageData = {
       senderId: user.uid,
       text: newMessage,
+      imageUrl: selectedImage,
       createdAt: serverTimestamp(),
     };
 
     addDocumentNonBlocking(collection(db, 'conversations', conversationId, 'messages'), messageData);
     updateDocumentNonBlocking(convRef!, {
-      lastMessageText: newMessage,
+      lastMessageText: selectedImage ? '📷 Фотография' : newMessage,
       lastMessageTimestamp: serverTimestamp(),
     });
+    
     setNewMessage('');
+    setSelectedImage(null);
+  };
+
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setSelectedImage(reader.result as string);
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleRequestAction = (action: 'accepted' | 'rejected') => {
     if (!db || !convRef) return;
     updateDocumentNonBlocking(convRef, { status: action });
+    toast({ title: action === 'accepted' ? "Запрос принят" : "Запрос отклонен" });
   };
 
   if (isConvLoading) return null;
@@ -119,9 +138,13 @@ export default function ConversationPage() {
           </button>
           <div className="flex items-center gap-3">
              <Avatar className="w-8 h-8">
+               <AvatarImage src={conversation?.avatarUrl} />
                <AvatarFallback>U</AvatarFallback>
              </Avatar>
-             <span className="font-bold">Диалог</span>
+             <div className="flex flex-col">
+               <span className="font-bold text-sm leading-none">{conversation?.title || 'Диалог'}</span>
+               {isPending && <span className="text-[10px] text-primary font-black uppercase tracking-widest mt-0.5">Запрос</span>}
+             </div>
           </div>
         </header>
 
@@ -138,23 +161,32 @@ export default function ConversationPage() {
             </div>
           )}
           
-          {messages?.map((msg) => (
-            <div 
-              key={msg.id} 
-              className={`flex ${msg.senderId === user?.uid ? 'justify-end' : 'justify-start'}`}
-            >
-              <div className={`max-w-[80%] px-4 py-2 rounded-2xl ${
-                msg.senderId === user?.uid 
-                  ? 'bg-primary text-white rounded-tr-none' 
-                  : 'bg-accent/30 text-foreground rounded-tl-none'
-              }`}>
-                <p className="text-[15px]">{msg.text}</p>
-                <p className="text-[10px] opacity-70 mt-1 text-right">
-                  {msg.createdAt?.toDate ? formatDistanceToNow(msg.createdAt.toDate(), { locale: ru }) : ''}
-                </p>
+          <div className="flex flex-col gap-4">
+            {messages?.map((msg) => (
+              <div 
+                key={msg.id} 
+                className={`flex ${msg.senderId === user?.uid ? 'justify-end' : 'justify-start'}`}
+              >
+                <div className={`max-w-[85%] flex flex-col ${msg.senderId === user?.uid ? 'items-end' : 'items-start'}`}>
+                  <div className={`px-4 py-2.5 rounded-2xl ${
+                    msg.senderId === user?.uid 
+                      ? 'bg-primary text-white rounded-tr-none' 
+                      : 'bg-accent/40 text-foreground rounded-tl-none'
+                  }`}>
+                    {msg.imageUrl && (
+                      <div className="mb-2 relative rounded-xl overflow-hidden aspect-video min-w-[200px] border border-white/10">
+                        <img src={msg.imageUrl} alt="Attachment" className="object-cover w-full h-full" />
+                      </div>
+                    )}
+                    {msg.text && <p className="text-[15px] leading-relaxed whitespace-pre-wrap">{msg.text}</p>}
+                    <p className={`text-[9px] mt-1.5 opacity-60 ${msg.senderId === user?.uid ? 'text-right' : 'text-left'}`}>
+                      {msg.createdAt?.toDate ? formatDistanceToNow(msg.createdAt.toDate(), { locale: ru }) : ''}
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
           <div ref={messagesEndRef} />
         </div>
 
@@ -164,17 +196,17 @@ export default function ConversationPage() {
               <h3 className="font-bold">Запрос на переписку</h3>
               <p className="text-sm text-muted-foreground">Этот пользователь хочет начать с вами общение. Одобрите запрос, чтобы продолжить.</p>
             </div>
-            <div className="flex gap-3 w-full">
+            <div className="flex gap-3 w-full max-w-xs">
               <Button 
                 onClick={() => handleRequestAction('accepted')} 
-                className="flex-1 bg-primary font-bold rounded-xl h-11"
+                className="flex-1 bg-primary font-bold rounded-xl h-11 transition-all active:scale-95"
               >
                 <CheckCircle2 className="mr-2" size={18} /> Принять
               </Button>
               <Button 
                 onClick={() => handleRequestAction('rejected')} 
                 variant="outline" 
-                className="flex-1 border-border font-bold rounded-xl h-11"
+                className="flex-1 border-border font-bold rounded-xl h-11 transition-all active:scale-95"
               >
                 <XCircle className="mr-2" size={18} /> Отклонить
               </Button>
@@ -183,36 +215,88 @@ export default function ConversationPage() {
         )}
 
         {isRejected && (
-          <div className="p-4 text-center text-muted-foreground text-sm border-t">
+          <div className="p-4 text-center text-muted-foreground text-sm border-t bg-destructive/5">
             Запрос был отклонен. Переписка невозможна.
           </div>
         )}
 
         {(!isPending || (isPending && !isRequestReceiver)) && !isRejected && (
-          <div className="p-4 border-t border-border/50 flex items-center gap-3 bg-background">
-            {isPending && isRequestSender && messages && messages.length >= 1 ? (
-              <p className="flex-1 text-center text-sm text-muted-foreground italic py-2">
-                Вы отправили один запрос. Ожидайте одобрения получателем.
-              </p>
-            ) : (
-              <>
-                <Input 
-                  placeholder="Напишите сообщение..." 
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                  disabled={isMuted}
-                  className="flex-1 h-11 bg-accent/30 border-none rounded-full"
-                />
+          <div className="p-4 border-t border-border/50 flex flex-col gap-3 bg-background">
+            {selectedImage && (
+              <div className="relative w-20 h-20 rounded-xl overflow-hidden border border-border">
+                <img src={selectedImage} alt="Preview" className="object-cover w-full h-full" />
                 <button 
-                  onClick={handleSendMessage}
-                  disabled={!newMessage.trim() || isMuted}
-                  className="p-3 bg-primary text-white rounded-full hover:bg-primary/90 disabled:opacity-50 transition-all"
+                  onClick={() => setSelectedImage(null)}
+                  className="absolute top-1 right-1 p-1 bg-black/60 text-white rounded-full hover:bg-black"
                 >
-                  <Send size={20} />
+                  <XCircle size={14} />
                 </button>
-              </>
+              </div>
             )}
+            
+            <div className="flex items-center gap-2">
+              {isPending && isRequestSender && messages && messages.length >= 1 ? (
+                <div className="flex-1 text-center py-4 px-6 bg-accent/10 rounded-2xl border border-dashed border-border">
+                  <p className="text-sm text-muted-foreground italic">
+                    Вы отправили один запрос. Ожидайте одобрения получателем.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <button 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-2 text-muted-foreground hover:text-primary transition-colors"
+                  >
+                    <ImageIcon size={22} />
+                  </button>
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    onChange={onFileChange} 
+                    accept="image/*" 
+                    className="hidden" 
+                  />
+                  
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button className="p-2 text-muted-foreground hover:text-primary transition-colors">
+                        <Smile size={22} />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent side="top" className="w-72 p-2 bg-zinc-950 border-zinc-800 rounded-2xl shadow-2xl">
+                      <div className="grid grid-cols-8 gap-1 max-h-48 overflow-y-auto scrollbar-hide">
+                        {COMMON_EMOJIS.map((emoji, idx) => (
+                          <button 
+                            key={idx} 
+                            onClick={() => setNewMessage(p => p + emoji)}
+                            className="p-1.5 hover:bg-white/10 rounded-lg text-lg transition-colors"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+
+                  <Input 
+                    placeholder="Напишите сообщение..." 
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                    disabled={isMuted}
+                    className="flex-1 h-11 bg-accent/30 border-none rounded-full px-5 focus-visible:ring-1 focus-visible:ring-primary"
+                  />
+                  
+                  <button 
+                    onClick={handleSendMessage}
+                    disabled={(!newMessage.trim() && !selectedImage) || isMuted}
+                    className="p-3 bg-primary text-white rounded-full hover:bg-primary/90 disabled:opacity-50 transition-all active:scale-95 shadow-lg shadow-primary/20"
+                  >
+                    <Send size={20} />
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
       </main>
