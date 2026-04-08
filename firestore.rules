@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // ПРИОРИТЕТНЫЙ ДОСТУП К ЧАТУ (Исправление ошибки list)
+    // ПРИОРИТЕТНЫЙ ДОСТУП К ЧАТАМ
     match /conversations/{conversationId} {
       // Разрешаем list для всех вошедших пользователей (необходимо для query)
       allow list: if request.auth != null;
