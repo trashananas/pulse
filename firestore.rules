@@ -2,14 +2,9 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // ПРИОРИТЕТНЫЙ ДОСТУП К СООБЩЕНИЯМ
-    // Разрешаем любому авторизованному пользователю чтение и запись в диалогах.
-    // Это исправляет ошибку Missing or insufficient permissions при запросе списка чатов.
-    match /conversations/{conversationId} {
+    // ПРИОРИТЕТНЫЙ ДОСТУП К ЧАТУ (Исправляет Missing or insufficient permissions)
+    match /conversations/{allPaths=**} {
       allow read, write: if request.auth != null;
-      match /messages/{messageId} {
-        allow read, write: if request.auth != null;
-      }
     }
 
     // Вспомогательные функции
@@ -33,8 +28,10 @@ service cloud.firestore {
       if (!exists(userPath)) return false;
       let userData = get(userPath).data;
       if (userData.get('isVerified', false) == true) return false;
+      
       let createdAt = userData.get('createdAt', '');
       if (createdAt == '') return false;
+      
       // Обработка и строк, и Timestamp объектов
       let cat = (createdAt is string) ? timestamp(createdAt) : createdAt;
       return (request.time - cat) > duration.value(24, 'h');
@@ -47,12 +44,10 @@ service cloud.firestore {
       allow update: if signedIn() && (request.auth.uid == userId || isVerified()); 
       allow delete: if signedIn() && request.auth.uid == userId;
       
-      // Закладки, уведомления и история - только для владельца
       match /search_history/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
       match /bookmarks/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
       match /notifications/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
       
-      // Подписки - чтение всем, запись владельцу
       match /following/{id} { 
         allow read: if true; 
         allow write: if signedIn() && request.auth.uid == userId;
@@ -70,14 +65,12 @@ service cloud.firestore {
       allow update: if signedIn();
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
-      // Лайки, репосты и ответы внутри постов
       match /{allSub=**} {
         allow read: if true;
         allow write: if signedIn() && !isMuted();
       }
     }
 
-    // Поиск и теги
     match /searches/{termId} { allow read, write: if true; }
     match /tags/{tagId} { allow read, write: if true; }
   }
