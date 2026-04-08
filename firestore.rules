@@ -2,6 +2,17 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
+    // ПРИОРИТЕТНЫЙ ДОСТУП К СООБЩЕНИЯМ
+    // Разрешаем любому авторизованному пользователю чтение и запись в диалогах.
+    // Это исправляет ошибку Missing or insufficient permissions при запросе списка чатов.
+    match /conversations/{conversationId} {
+      allow read, write: if request.auth != null;
+      match /messages/{messageId} {
+        allow read, write: if request.auth != null;
+      }
+    }
+
+    // Вспомогательные функции
     function signedIn() {
       return request.auth != null;
     }
@@ -11,91 +22,63 @@ service cloud.firestore {
     }
 
     function isVerified() {
-      return signedIn() && 
-             userExists(request.auth.uid) && 
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isVerified', false) == true;
+      if (!signedIn()) return false;
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(userPath) && get(userPath).data.get('isVerified', false) == true;
     }
 
     function isMuted() {
-      if (!signedIn() || !userExists(request.auth.uid)) return false;
-      let userData = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      if (!signedIn()) return false;
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      if (!exists(userPath)) return false;
+      let userData = get(userPath).data;
       if (userData.get('isVerified', false) == true) return false;
       let createdAt = userData.get('createdAt', '');
       if (createdAt == '') return false;
+      // Обработка и строк, и Timestamp объектов
       let cat = (createdAt is string) ? timestamp(createdAt) : createdAt;
       return (request.time - cat) > duration.value(24, 'h');
     }
 
-    // РАЗДЕЛ СООБЩЕНИЙ: Глобальное разрешение для залогиненных пользователей.
-    // Это гарантирует, что запросы 'list' (query) будут работать без ошибок прав.
-    match /conversations/{allPaths=**} {
-      allow read, write: if signedIn();
-    }
-
+    // Пользователи
     match /users/{userId} {
       allow read: if true;
       allow create: if signedIn();
       allow update: if signedIn() && (request.auth.uid == userId || isVerified()); 
       allow delete: if signedIn() && request.auth.uid == userId;
       
-      match /search_history/{searchId} {
-        allow read, write: if signedIn() && request.auth.uid == userId;
-      }
-      match /following/{followedId} {
-        allow read: if true;
+      // Закладки, уведомления и история - только для владельца
+      match /search_history/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
+      match /bookmarks/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
+      match /notifications/{id} { allow read, write: if signedIn() && request.auth.uid == userId; }
+      
+      // Подписки - чтение всем, запись владельцу
+      match /following/{id} { 
+        allow read: if true; 
         allow write: if signedIn() && request.auth.uid == userId;
       }
-      match /followers/{followerId} {
-        allow read: if true;
-        allow write: if signedIn() && request.auth.uid == followerId;
-      }
-      match /bookmarks/{postId} {
-        allow read, write: if signedIn() && request.auth.uid == userId;
-      }
-      match /notifications/{id} {
-        allow read, write: if signedIn() && request.auth.uid == userId;
-      }
-      match /liked_posts/{id} {
-        allow read: if true;
-        allow write: if signedIn();
-      }
-      match /reposted_posts/{id} {
-        allow read: if true;
-        allow write: if signedIn() && request.auth.uid == userId && !isMuted();
+      match /followers/{id} { 
+        allow read: if true; 
+        allow write: if signedIn() && request.auth.uid == id;
       }
     }
 
+    // Посты
     match /posts/{postId} {
       allow read: if true;
       allow create: if signedIn() && !isMuted();
       allow update: if signedIn();
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       
-      match /likes/{userId} {
-        allow read: if true;
-        allow write: if signedIn() && request.auth.uid == userId;
-      }
-      match /reposts/{userId} {
-        allow read: if true;
-        allow write: if signedIn() && request.auth.uid == userId && !isMuted();
-      }
-      match /replies/{replyId} {
+      // Лайки, репосты и ответы внутри постов
+      match /{allSub=**} {
         allow read: if true;
         allow write: if signedIn() && !isMuted();
-        
-        match /likes/{userId} {
-          allow read: if true;
-          allow write: if signedIn() && request.auth.uid == userId;
-        }
       }
     }
 
-    match /searches/{termId} {
-      allow read, write: if true;
-    }
-
-    match /tags/{tagId} {
-      allow read, write: if true;
-    }
+    // Поиск и теги
+    match /searches/{termId} { allow read, write: if true; }
+    match /tags/{tagId} { allow read, write: if true; }
   }
 }
